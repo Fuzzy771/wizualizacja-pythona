@@ -1,0 +1,4962 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Podstawy Pythona – Marcel i Hubert (Klasa 8)</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS — CALM GRAPHITE, DEEP NAVY, STEEL BLUE & MUTED GOLD
+       Full-screen projector layout, oversized sharp text, clean straight lines.
+       ========================================================================== */
+    :root {
+      --u: min(calc(100vw / 1600), calc(100vh / 900));
+
+      --bg-deep: #11161D;
+      --bg-graphite: #161C24;
+      --card-navy: #1D2E42;
+      --card-navy-hover: #243952;
+      --strip-slate: #1A2430;
+      --code-bg: #0C1118;
+      --code-header: #162334;
+      --console-bg: #080C12;
+
+      --border-main: #314863;
+      --border-sub: #253446;
+
+      --gold: #D4B45A;
+      --gold-soft: #E8D28C;
+      --blue: #5F95CA;
+      --blue-soft: #90BCE6;
+
+      --err-red: #D66D6D;
+      --ok-green: #6DBE8D;
+
+      --text-white: #F0F4F8;
+      --text-body: #CBD7E3;
+      --text-muted: #8B9DB0;
+      --line-num: #526579;
+
+      --hud-bg: rgba(12, 17, 24, 0.94);
+      --radius: calc(8 * var(--u));
+      --radius-sm: calc(5 * var(--u));
+
+      --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Consolas', 'Fira Code', ui-monospace, monospace;
+      --ts: 1;
+    }
+
+    body.text-boost {
+      --ts: 1.1;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-white);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+
+    body.hud-hidden {
+      cursor: none;
+    }
+    body.hud-hidden * {
+      cursor: none !important;
+    }
+
+    /* ==========================================================================
+       2. CONTINUOUSLY DRIFTING 4K STARFIELD CANVAS & PROGRESS BAR
+       ========================================================================== */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #top-progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background-color: rgba(49, 72, 99, 0.35);
+      z-index: 1200;
+      pointer-events: none;
+    }
+
+    #top-progress-fill {
+      height: 100%;
+      width: 5.55%;
+      background: linear-gradient(90deg, var(--blue) 0%, var(--gold) 100%);
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ==========================================================================
+       3. FULL-SCREEN 3D STAGE VIEWPORT
+       ========================================================================== */
+    #stage-viewport {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1850px;
+      perspective-origin: 50% 50%;
+      overflow: hidden;
+      padding: calc(14 * var(--u)) calc(18 * var(--u));
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease, filter 0.42s ease;
+    }
+
+    body.map-open #stage-viewport {
+      transform: scale(0.84) translateZ(-220px);
+      opacity: 0;
+      filter: blur(4px);
+      pointer-events: none;
+    }
+
+    #stage-camera {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(22, 28, 36, 0.88);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius);
+      padding: calc(36 * var(--u)) calc(52 * var(--u)) calc(26 * var(--u)) calc(52 * var(--u));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      box-shadow: 0 calc(26 * var(--u)) calc(76 * var(--u)) rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      will-change: transform, opacity, filter;
+    }
+
+    .slide.is-visible {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .slide.is-active {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      border-color: var(--border-main);
+    }
+
+    .top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: calc(5 * var(--u));
+      display: flex;
+      border-radius: var(--radius) var(--radius) 0 0;
+      overflow: hidden;
+    }
+    .top-bar span:first-child { flex: 0.72; background-color: var(--blue); }
+    .top-bar span:last-child  { flex: 0.28; background-color: var(--gold); }
+
+    /* ==========================================================================
+       4. HEADERS, FOOTERS & VARIED ENTRANCE ANIMATIONS
+       ========================================================================== */
+    .slide-header {
+      border-bottom: 1px solid var(--border-sub);
+      padding-bottom: calc(16 * var(--u));
+      margin-bottom: calc(24 * var(--u));
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .slide-header::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: calc(210 * var(--u));
+      height: calc(3.5 * var(--u));
+      background-color: var(--gold);
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+    }
+
+    .slide.is-active .slide-header::after {
+      transform: scaleX(1);
+    }
+
+    .slide-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: calc(6 * var(--u));
+    }
+
+    .section-tag {
+      font-family: var(--font-mono);
+      font-size: calc(18 * var(--u));
+      font-weight: 700;
+      letter-spacing: calc(2 * var(--u));
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    .slide-num-tag {
+      font-family: var(--font-mono);
+      font-size: calc(18 * var(--u));
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .slide-title {
+      font-size: calc(50 * var(--u) * var(--ts));
+      font-weight: 800;
+      color: var(--text-white);
+      line-height: 1.12;
+      letter-spacing: calc(-0.5 * var(--u));
+    }
+
+    .slide-subtitle {
+      font-size: calc(24 * var(--u) * var(--ts));
+      color: var(--text-muted);
+      margin-top: calc(6 * var(--u));
+      font-weight: 400;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: stretch;
+      gap: calc(22 * var(--u));
+      min-height: 0;
+      transform-style: preserve-3d;
+    }
+
+    .slide-footer {
+      border-top: 1px solid var(--border-sub);
+      padding-top: calc(12 * var(--u));
+      margin-top: calc(18 * var(--u));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: calc(16.5 * var(--u));
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .slide-footer .authors {
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .anim-item {
+      opacity: 0;
+      transform: translateY(calc(16 * var(--u))) scale(0.985);
+      transition: opacity 0.38s ease, transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-left {
+      opacity: 0;
+      transform: translateX(calc(-24 * var(--u)));
+      transition: opacity 0.4s ease, transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .anim-right {
+      opacity: 0;
+      transform: translateX(calc(24 * var(--u)));
+      transition: opacity 0.4s ease, transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slide.is-active .anim-item,
+    .slide.is-active .anim-left,
+    .slide.is-active .anim-right {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+    }
+
+    .slide.is-active .anim-item:nth-child(2),
+    .slide.is-active .anim-right { transition-delay: 0.08s; }
+    .slide.is-active .anim-item:nth-child(3) { transition-delay: 0.16s; }
+    .slide.is-active .anim-item:nth-child(4) { transition-delay: 0.24s; }
+
+    /* ==========================================================================
+       5. FULL-BLEED GRIDS, NAVY CARDS & CLEAN INTERACTIVE CONTROLS
+       ========================================================================== */
+    .grid-2 {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: calc(28 * var(--u));
+      align-items: stretch;
+      min-height: 0;
+    }
+
+    .grid-2-code {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 0.94fr 1.06fr;
+      gap: calc(28 * var(--u));
+      align-items: stretch;
+      min-height: 0;
+    }
+
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: calc(20 * var(--u));
+      height: 100%;
+    }
+
+    .navy-card {
+      background-color: var(--card-navy);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius);
+      padding: calc(30 * var(--u)) calc(34 * var(--u));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: border-color 0.3s ease, background-color 0.3s ease, transform 0.3s ease;
+    }
+
+    .dark-card {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius);
+      padding: calc(30 * var(--u)) calc(34 * var(--u));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: border-color 0.3s ease, background-color 0.3s ease, transform 0.3s ease;
+    }
+
+    .accent-left-blue { border-left: calc(5 * var(--u)) solid var(--blue); }
+    .accent-left-gold { border-left: calc(5 * var(--u)) solid var(--gold); }
+
+    .card-kicker {
+      font-family: var(--font-mono);
+      font-size: calc(16 * var(--u));
+      font-weight: 700;
+      letter-spacing: calc(1.8 * var(--u));
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: calc(6 * var(--u));
+    }
+
+    .card-title {
+      font-size: calc(32 * var(--u) * var(--ts));
+      font-weight: 700;
+      color: var(--text-white);
+      margin-bottom: calc(18 * var(--u));
+      padding-bottom: calc(12 * var(--u));
+      border-bottom: 1px solid var(--border-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(12 * var(--u));
+    }
+
+    .clean-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: calc(20 * var(--u));
+      flex: 1;
+      justify-content: center;
+    }
+
+    .clean-list li {
+      font-size: calc(28 * var(--u) * var(--ts));
+      line-height: 1.42;
+      color: var(--text-body);
+      padding-left: calc(30 * var(--u));
+      position: relative;
+      transition: color 0.25s ease;
+    }
+
+    .clean-list li::before {
+      content: "—";
+      position: absolute;
+      left: 0;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .clean-list li strong {
+      color: var(--text-white);
+    }
+
+    .strip-note {
+      background-color: var(--strip-slate);
+      border: 1px solid var(--border-main);
+      border-left: calc(5 * var(--u)) solid var(--gold);
+      border-radius: var(--radius-sm);
+      padding: calc(18 * var(--u)) calc(26 * var(--u));
+      font-size: calc(25 * var(--u) * var(--ts));
+      color: var(--text-body);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(20 * var(--u));
+      flex-shrink: 0;
+    }
+
+    .strip-note strong {
+      color: var(--gold-soft);
+    }
+
+    .inline-code {
+      font-family: var(--font-mono);
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      color: var(--gold-soft);
+      padding: calc(2 * var(--u)) calc(9 * var(--u));
+      border-radius: calc(4 * var(--u));
+      font-size: 0.92em;
+    }
+
+    .demo-btn {
+      background-color: var(--code-header);
+      color: var(--gold-soft);
+      border: 1px solid var(--gold);
+      border-radius: var(--radius-sm);
+      padding: calc(9 * var(--u)) calc(18 * var(--u));
+      font-family: var(--font-mono);
+      font-size: calc(18 * var(--u));
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: calc(8 * var(--u));
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .demo-btn:hover {
+      background-color: var(--gold);
+      color: var(--code-bg);
+      transform: translateY(calc(-1 * var(--u)));
+    }
+
+    .demo-btn.secondary {
+      border-color: var(--blue);
+      color: var(--blue-soft);
+    }
+
+    .demo-btn.secondary:hover {
+      background-color: var(--blue);
+      color: var(--code-bg);
+    }
+
+    .demo-btn.is-active-choice {
+      background-color: var(--gold);
+      color: var(--code-bg);
+      border-color: var(--gold);
+    }
+
+    .demo-actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(12 * var(--u));
+      margin-top: calc(16 * var(--u));
+      padding-top: calc(14 * var(--u));
+      border-top: 1px solid var(--border-sub);
+    }
+
+    /* ==========================================================================
+       6. OVERSIZED CODE PANELS FOR PROJECTOR READABILITY
+       ========================================================================== */
+    .code-panel {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .code-header {
+      background-color: var(--code-header);
+      border-bottom: 1px solid var(--border-sub);
+      padding: calc(12 * var(--u)) calc(24 * var(--u));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: calc(19 * var(--u));
+      flex-shrink: 0;
+    }
+
+    .code-filename {
+      color: var(--gold-soft);
+      font-weight: 700;
+    }
+
+    .code-lang {
+      color: var(--text-muted);
+      font-size: calc(16 * var(--u));
+    }
+
+    .code-body {
+      padding: calc(24 * var(--u)) calc(28 * var(--u));
+      font-family: var(--font-mono);
+      font-size: calc(27 * var(--u) * var(--ts));
+      line-height: 1.56;
+      color: var(--text-white);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+    }
+
+    .code-line {
+      white-space: pre;
+      padding: calc(3 * var(--u)) calc(10 * var(--u));
+      margin: 0 calc(-10 * var(--u));
+      border-radius: calc(4 * var(--u));
+      border-left: calc(4 * var(--u)) solid transparent;
+      position: relative;
+      display: flex;
+      align-items: center;
+      opacity: 0;
+      transform: translateX(calc(-10 * var(--u)));
+      transition: opacity 0.28s ease, transform 0.28s ease, background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .slide.is-active .code-line {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .slide.is-active .code-line:nth-child(1) { transition-delay: 0.04s; }
+    .slide.is-active .code-line:nth-child(2) { transition-delay: 0.08s; }
+    .slide.is-active .code-line:nth-child(3) { transition-delay: 0.12s; }
+    .slide.is-active .code-line:nth-child(4) { transition-delay: 0.16s; }
+    .slide.is-active .code-line:nth-child(5) { transition-delay: 0.20s; }
+    .slide.is-active .code-line:nth-child(6) { transition-delay: 0.24s; }
+    .slide.is-active .code-line:nth-child(7) { transition-delay: 0.28s; }
+    .slide.is-active .code-line:nth-child(8) { transition-delay: 0.32s; }
+    .slide.is-active .code-line:nth-child(9) { transition-delay: 0.36s; }
+
+    .code-line.hl-gold { background-color: rgba(212, 180, 90, 0.18); border-left-color: var(--gold); }
+    .code-line.hl-blue { background-color: rgba(95, 149, 202, 0.18); border-left-color: var(--blue); }
+    .code-line.hl-err  { background-color: rgba(214, 109, 109, 0.20); border-left-color: var(--err-red); }
+    .code-line.hl-ok   { background-color: rgba(109, 190, 141, 0.18); border-left-color: var(--ok-green); }
+
+    .ln  { color: var(--line-num); display: inline-block; width: calc(36 * var(--u)); flex-shrink: 0; }
+    .kw  { color: var(--blue); font-weight: 700; }
+    .fn  { color: var(--blue-soft); font-weight: 700; }
+    .str { color: var(--gold-soft); }
+    .num { color: #9FC5E8; }
+    .cm  { color: var(--text-muted); font-style: italic; }
+
+    .code-console {
+      background-color: var(--console-bg);
+      border-top: 1px solid var(--border-sub);
+      padding: calc(16 * var(--u)) calc(28 * var(--u));
+      font-family: var(--font-mono);
+      font-size: calc(25 * var(--u) * var(--ts));
+      color: var(--gold-soft);
+      min-height: calc(82 * var(--u));
+      flex-shrink: 0;
+      transition: background-color 0.25s ease;
+    }
+
+    .console-label {
+      display: block;
+      font-size: calc(15 * var(--u));
+      letter-spacing: calc(1.5 * var(--u));
+      color: var(--text-muted);
+      margin-bottom: calc(4 * var(--u));
+    }
+
+    .blink-cursor {
+      display: inline-block;
+      width: calc(11 * var(--u));
+      height: calc(24 * var(--u));
+      background-color: var(--gold);
+      vertical-align: middle;
+      margin-left: calc(4 * var(--u));
+      animation: caretBlink 0.9s steps(2, start) infinite;
+    }
+
+    @keyframes caretBlink {
+      0%, 50%  { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    /* ==========================================================================
+       7. DISTINCT, PURPOSEFUL PER-SLIDE ANIMATION STYLES
+       ========================================================================== */
+    /* --- Slide 1: Cover + Live Prompt Line --- */
+    .cover-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: calc(56 * var(--u));
+      align-items: center;
+      height: 100%;
+    }
+
+    .cover-left {
+      border-left: calc(5 * var(--u)) solid var(--border-main);
+      padding-left: calc(40 * var(--u));
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cover-left::before {
+      content: "";
+      position: absolute;
+      left: calc(-5 * var(--u));
+      top: 0;
+      width: calc(5 * var(--u));
+      height: calc(130 * var(--u));
+      background-color: var(--gold);
+      animation: coverRailSlide 4.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes coverRailSlide {
+      0%   { transform: translateY(0); }
+      100% { transform: translateY(calc(340 * var(--u))); }
+    }
+
+    .cover-kicker {
+      font-family: var(--font-mono);
+      font-size: calc(22 * var(--u));
+      font-weight: 700;
+      letter-spacing: calc(2.6 * var(--u));
+      color: var(--gold);
+      margin-bottom: calc(14 * var(--u));
+    }
+
+    .cover-title {
+      font-size: calc(106 * var(--u) * var(--ts));
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: calc(-1.5 * var(--u));
+      color: var(--text-white);
+      margin-bottom: calc(16 * var(--u));
+    }
+
+    .cover-title span { color: var(--gold); }
+
+    .cover-subtitle {
+      font-size: calc(34 * var(--u) * var(--ts));
+      color: var(--text-body);
+      margin-bottom: calc(22 * var(--u));
+    }
+
+    .cover-terminal-pill {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: calc(22 * var(--u));
+      color: var(--blue-soft);
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius-sm);
+      padding: calc(10 * var(--u)) calc(18 * var(--u));
+      margin-bottom: calc(30 * var(--u));
+      min-width: calc(370 * var(--u));
+    }
+
+    .cover-authors-wrap {
+      border-top: 1px solid var(--border-sub);
+      padding-top: calc(18 * var(--u));
+    }
+
+    .cover-authors-label {
+      font-family: var(--font-mono);
+      font-size: calc(17 * var(--u));
+      letter-spacing: calc(2 * var(--u));
+      color: var(--text-muted);
+      margin-bottom: calc(6 * var(--u));
+    }
+
+    .cover-authors-names {
+      font-size: calc(38 * var(--u));
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .plan-card {
+      height: 88%;
+      justify-content: center;
+    }
+
+    .plan-row {
+      display: flex;
+      align-items: center;
+      gap: calc(20 * var(--u));
+      padding: calc(16 * var(--u)) calc(12 * var(--u));
+      border-bottom: 1px solid var(--border-sub);
+      font-size: calc(28 * var(--u) * var(--ts));
+      color: var(--text-body);
+    }
+
+    .plan-row:last-child { border-bottom: none; }
+
+    .plan-num {
+      font-family: var(--font-mono);
+      font-size: calc(22 * var(--u));
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    /* --- Slide 2: Sequential Recipe / LEGO Instruction Rail --- */
+    .s2-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: calc(64 * var(--u)) 1fr;
+      gap: calc(22 * var(--u));
+      min-height: 0;
+    }
+
+    .s2-rail {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      align-items: center;
+    }
+
+    .s2-rail-line {
+      position: absolute;
+      top: 14%;
+      bottom: 14%;
+      width: calc(4 * var(--u));
+      background-color: var(--border-main);
+      border-radius: 4px;
+    }
+
+    .s2-rail-fill {
+      position: absolute;
+      top: 14%;
+      width: calc(4 * var(--u));
+      height: 0%;
+      background-color: var(--gold);
+      border-radius: 4px;
+      transition: height 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .s2-node {
+      position: relative;
+      z-index: 2;
+      width: calc(46 * var(--u));
+      height: calc(46 * var(--u));
+      border-radius: 50%;
+      background-color: var(--code-bg);
+      border: calc(3 * var(--u)) solid var(--border-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: calc(19 * var(--u));
+      font-weight: 700;
+      color: var(--text-muted);
+      transition: border-color 0.35s ease, color 0.35s ease, background-color 0.35s ease, transform 0.35s ease;
+    }
+
+    .s2-node.is-done {
+      border-color: var(--blue);
+      color: var(--blue-soft);
+      background-color: var(--code-header);
+    }
+
+    .s2-node.is-now {
+      border-color: var(--gold);
+      color: var(--code-bg);
+      background-color: var(--gold);
+      transform: scale(1.16);
+    }
+
+    .h-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: calc(18 * var(--u));
+    }
+
+    .h-card {
+      flex: 1;
+      background-color: var(--card-navy);
+      border: 1px solid var(--border-main);
+      border-left: calc(6 * var(--u)) solid var(--blue);
+      border-radius: var(--radius);
+      padding: calc(24 * var(--u)) calc(34 * var(--u));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: calc(8 * var(--u));
+      transition: border-color 0.35s ease, background-color 0.35s ease;
+    }
+
+    .h-card.gold { border-left-color: var(--gold); }
+
+    .h-card-title {
+      font-size: calc(34 * var(--u) * var(--ts));
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .h-card-desc {
+      font-size: calc(27 * var(--u) * var(--ts));
+      color: var(--text-body);
+      line-height: 1.38;
+    }
+
+    .s2-status-bar {
+      font-family: var(--font-mono);
+      font-size: calc(21 * var(--u));
+      color: var(--gold-soft);
+    }
+
+    /* --- Slide 3: Live Animated SVG Mini-Illustrations --- */
+    .icon-box-card {
+      background-color: var(--card-navy);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius);
+      padding: calc(24 * var(--u)) calc(28 * var(--u));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: calc(12 * var(--u));
+    }
+
+    .icon-box-head {
+      display: flex;
+      align-items: center;
+      gap: calc(16 * var(--u));
+      font-size: calc(30 * var(--u) * var(--ts));
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .icon-box-head svg {
+      width: calc(44 * var(--u));
+      height: calc(44 * var(--u));
+      flex-shrink: 0;
+    }
+
+    .icon-box-desc {
+      font-size: calc(25 * var(--u) * var(--ts));
+      color: var(--text-body);
+      line-height: 1.38;
+    }
+
+    /* Subtle continuous SVG motion inside Slide 3 icons */
+    @keyframes eqBar1 { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
+    @keyframes eqBar2 { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.35); } }
+    @keyframes eqBar3 { 0%, 100% { transform: scaleY(0.6); } 50% { transform: scaleY(0.95); } }
+    .svg-eq-1 { transform-origin: 9px 15px; animation: eqBar1 1.4s ease-in-out infinite; }
+    .svg-eq-2 { transform-origin: 12px 15px; animation: eqBar2 1.1s ease-in-out infinite; }
+    .svg-eq-3 { transform-origin: 15px 15px; animation: eqBar3 1.6s ease-in-out infinite; }
+
+    @keyframes aiNodePulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    .svg-ai-1 { animation: aiNodePulse 1.8s ease-in-out infinite; }
+    .svg-ai-2 { animation: aiNodePulse 1.8s ease-in-out 0.6s infinite; }
+    .svg-ai-3 { animation: aiNodePulse 1.8s ease-in-out 1.2s infinite; }
+
+    @keyframes cubeSpin {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .svg-cube-rot { transform-origin: 12px 12px; animation: cubeSpin 12s linear infinite; }
+
+    @keyframes orbitSpin {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .svg-orbit { transform-origin: 12px 12px; animation: orbitSpin 6s linear infinite; }
+
+    /* --- Slide 4: 3 Steps + Traveling File Badge Track --- */
+    .steps-flow {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr calc(54 * var(--u)) 1fr calc(54 * var(--u)) 1fr;
+      align-items: stretch;
+    }
+
+    .step-card {
+      background-color: var(--card-navy);
+      border: 1px solid var(--border-main);
+      border-top: calc(5 * var(--u)) solid var(--blue);
+      border-radius: var(--radius);
+      padding: calc(32 * var(--u)) calc(30 * var(--u));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: calc(16 * var(--u));
+    }
+
+    .step-card.gold { border-top-color: var(--gold); }
+
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: calc(52 * var(--u) * var(--ts));
+      font-weight: 800;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    .step-title {
+      font-size: calc(34 * var(--u) * var(--ts));
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .step-desc {
+      font-size: calc(26 * var(--u) * var(--ts));
+      color: var(--text-body);
+      line-height: 1.44;
+    }
+
+    .step-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-arrow svg {
+      width: calc(40 * var(--u));
+      height: calc(40 * var(--u));
+    }
+
+    .s4-track-wrap {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius-sm);
+      padding: calc(14 * var(--u)) calc(26 * var(--u));
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .s4-track-rail {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: calc(4 * var(--u));
+      width: 0%;
+      background: linear-gradient(90deg, var(--blue), var(--gold));
+      transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .s4-stage-tag {
+      font-family: var(--font-mono);
+      font-size: calc(21 * var(--u));
+      color: var(--gold-soft);
+      font-weight: 700;
+    }
+
+    /* --- Slide 5: Live Typing Editor -> Packet -> Console --- */
+    .ed-con-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr calc(128 * var(--u)) 1fr;
+      align-items: stretch;
+    }
+
+    .bridge-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: calc(14 * var(--u));
+    }
+
+    .bridge-badge {
+      font-family: var(--font-mono);
+      font-size: calc(19 * var(--u));
+      font-weight: 700;
+      color: var(--gold-soft);
+      background-color: var(--code-header);
+      border: 1px solid var(--gold);
+      border-radius: var(--radius-sm);
+      padding: calc(8 * var(--u)) calc(14 * var(--u));
+      transition: transform 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .bridge-badge.is-firing-badge {
+      background-color: var(--gold);
+      color: var(--code-bg);
+      transform: scale(1.1);
+    }
+
+    .bridge-track {
+      width: 100%;
+      height: calc(4 * var(--u));
+      background-color: var(--border-main);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bridge-pulse {
+      position: absolute;
+      top: calc(-2 * var(--u));
+      left: -38%;
+      width: 38%;
+      height: calc(8 * var(--u));
+      background-color: var(--gold);
+      opacity: 0;
+    }
+
+    .bridge-pulse.is-firing {
+      animation: firePacket 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes firePacket {
+      0%   { left: -38%; opacity: 1; }
+      100% { left: 105%; opacity: 1; }
+    }
+
+    .mini-sim-out {
+      margin-top: calc(18 * var(--u));
+      background-color: var(--console-bg);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sm);
+      padding: calc(16 * var(--u)) calc(20 * var(--u));
+      font-family: var(--font-mono);
+      font-size: calc(22 * var(--u) * var(--ts));
+      color: var(--text-muted);
+      min-height: calc(66 * var(--u));
+      display: flex;
+      align-items: center;
+      transition: border-color 0.3s ease, color 0.3s ease;
+    }
+
+    .mini-sim-out.has-output {
+      color: var(--gold-soft);
+      border-color: var(--gold);
+    }
+
+    /* --- Slide 6: Vertical Code Reader Scanner Beam --- */
+    .scanner-beam {
+      position: absolute;
+      left: calc(10 * var(--u));
+      right: calc(10 * var(--u));
+      height: calc(46 * var(--u));
+      background-color: rgba(212, 180, 90, 0.14);
+      border-left: calc(4 * var(--u)) solid var(--gold);
+      border-radius: calc(4 * var(--u));
+      pointer-events: none;
+      opacity: 0;
+      transition: top 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease, background-color 0.28s ease, border-color 0.28s ease;
+    }
+
+    .scanner-beam.is-skip {
+      background-color: rgba(139, 157, 176, 0.12);
+      border-left-color: var(--text-muted);
+    }
+
+    .line-tag {
+      margin-left: auto;
+      font-size: calc(15 * var(--u));
+      font-weight: 700;
+      padding: calc(2 * var(--u)) calc(10 * var(--u));
+      border-radius: calc(4 * var(--u));
+      opacity: 0;
+      transition: opacity 0.28s ease;
+    }
+
+    .line-tag.tag-skip {
+      background-color: rgba(139, 157, 176, 0.18);
+      color: var(--text-muted);
+    }
+
+    .line-tag.tag-run {
+      background-color: rgba(212, 180, 90, 0.22);
+      color: var(--gold-soft);
+    }
+
+    .line-tag.is-shown {
+      opacity: 1;
+    }
+
+    .syntax-analogy {
+      margin-top: calc(16 * var(--u));
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-left: calc(4 * var(--u)) solid var(--gold);
+      border-radius: var(--radius-sm);
+      padding: calc(14 * var(--u)) calc(18 * var(--u));
+      font-size: calc(21 * var(--u) * var(--ts));
+      color: var(--text-body);
+      line-height: 1.4;
+    }
+
+    .syntax-analogy strong {
+      color: var(--gold-soft);
+    }
+
+    /* --- Slide 7: Syntax Inspector (Shake + Check + Tab Ruler) --- */
+    .indent-dots {
+      color: transparent;
+      border-radius: calc(3 * var(--u));
+      border-bottom: 2px solid transparent;
+      transition: color 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .indent-revealed .indent-dots {
+      color: var(--gold);
+      background-color: rgba(212, 180, 90, 0.24);
+      border-bottom-color: var(--gold);
+    }
+
+    .syntax-badge {
+      margin-left: auto;
+      font-size: calc(15 * var(--u));
+      font-weight: 700;
+      padding: calc(3 * var(--u)) calc(10 * var(--u));
+      border-radius: calc(4 * var(--u));
+      opacity: 0;
+      transform: translateX(calc(10 * var(--u)));
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .syntax-badge.is-shown {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .syntax-badge.ok  { background-color: rgba(109, 190, 141, 0.2); color: var(--ok-green); }
+    .syntax-badge.err { background-color: rgba(214, 109, 109, 0.22); color: var(--err-red); }
+    .syntax-badge.tab { background-color: rgba(212, 180, 90, 0.22); color: var(--gold-soft); }
+
+    @keyframes subtleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(calc(-6 * var(--u))); }
+      50% { transform: translateX(calc(6 * var(--u))); }
+      75% { transform: translateX(calc(-4 * var(--u))); }
+    }
+
+    .do-shake {
+      animation: subtleShake 0.38s ease;
+    }
+
+    /* --- Slide 8: Visible Space Pill for Comma Join --- */
+    .space-pill {
+      display: inline-block;
+      background-color: rgba(95, 149, 202, 0.26);
+      color: var(--blue-soft);
+      border-radius: calc(3 * var(--u));
+      padding: 0 calc(5 * var(--u));
+      margin: 0 calc(2 * var(--u));
+      font-size: 0.85em;
+    }
+
+    /* --- Slide 9: Variable Box Mechanical Counter + Drop Chip --- */
+    .mem-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: calc(18 * var(--u));
+      margin-top: calc(18 * var(--u));
+    }
+
+    .mem-box {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-top: calc(4 * var(--u)) solid var(--blue);
+      border-radius: var(--radius-sm);
+      padding: calc(16 * var(--u)) calc(22 * var(--u));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.32s ease, background-color 0.32s ease;
+    }
+
+    .mem-box.is-updated {
+      border-color: var(--gold);
+      border-top-color: var(--gold);
+      background-color: #182638;
+    }
+
+    .mem-label {
+      font-size: calc(21 * var(--u));
+      color: var(--text-muted);
+    }
+
+    .mem-val-slot {
+      position: relative;
+      height: calc(38 * var(--u));
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+
+    .mem-val {
+      font-size: calc(30 * var(--u));
+      font-weight: 700;
+      color: var(--gold-soft);
+      display: inline-block;
+    }
+
+    @keyframes flipCounter {
+      0%   { transform: translateY(calc(-24 * var(--u))); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    .mem-val.is-flipping {
+      animation: flipCounter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mem-delta {
+      position: absolute;
+      right: calc(74 * var(--u));
+      font-size: calc(18 * var(--u));
+      font-weight: 700;
+      color: var(--ok-green);
+      opacity: 0;
+      transform: translateY(calc(8 * var(--u)));
+      transition: opacity 0.3s ease, transform 0.35s ease;
+    }
+
+    .mem-delta.is-shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* --- Slide 10: Types Table + Live Python Type Detector Bar --- */
+    .data-table {
+      width: 100%;
+      flex: 1;
+      border-collapse: collapse;
+      font-size: calc(28 * var(--u) * var(--ts));
+    }
+
+    .data-table th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: calc(20 * var(--u) * var(--ts));
+      letter-spacing: calc(1.8 * var(--u));
+      color: var(--gold);
+      background-color: var(--code-header);
+      padding: calc(16 * var(--u)) calc(30 * var(--u));
+      border-bottom: 1px solid var(--border-main);
+    }
+
+    .data-table tbody tr {
+      cursor: pointer;
+      transition: background-color 0.25s ease;
+    }
+
+    .data-table tbody tr:hover { background-color: rgba(95, 149, 202, 0.10); }
+    .data-table tbody tr.is-spot { background-color: rgba(212, 180, 90, 0.14); }
+
+    .data-table td {
+      padding: calc(18 * var(--u)) calc(30 * var(--u));
+      border-bottom: 1px solid var(--border-sub);
+      color: var(--text-body);
+    }
+
+    .data-table tr:last-child td { border-bottom: none; }
+
+    .type-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--gold-soft);
+      font-size: calc(30 * var(--u) * var(--ts));
+    }
+
+    .type-plain {
+      display: block;
+      font-family: var(--font-sans);
+      font-size: calc(16 * var(--u));
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .type-ex {
+      font-family: var(--font-mono);
+      color: var(--blue-soft);
+      font-size: calc(26 * var(--u) * var(--ts));
+    }
+
+    .type-detector-bar {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-left: calc(5 * var(--u)) solid var(--blue);
+      border-radius: var(--radius-sm);
+      padding: calc(14 * var(--u)) calc(28 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: calc(24 * var(--u));
+      flex-shrink: 0;
+    }
+
+    .td-val { color: var(--text-white); font-weight: 700; }
+    .td-arrow { color: var(--text-muted); margin: 0 calc(14 * var(--u)); }
+    .td-badge {
+      background-color: var(--code-header);
+      border: 1px solid var(--gold);
+      color: var(--gold-soft);
+      padding: calc(4 * var(--u)) calc(14 * var(--u));
+      border-radius: calc(4 * var(--u));
+      font-weight: 700;
+    }
+
+    /* --- Slide 11: Interactive Riddle + Block Fusion --- */
+    .riddle-box {
+      cursor: pointer;
+      border-top: calc(3 * var(--u)) solid var(--gold);
+      transition: background-color 0.25s ease;
+    }
+
+    .riddle-box:hover { background-color: #121B26; }
+    .riddle-veiled {
+      color: var(--gold);
+      font-weight: 700;
+      display: inline-block;
+      animation: riddlePulse 2s ease-in-out infinite;
+    }
+    @keyframes riddlePulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.55; }
+    }
+    .riddle-answer { display: none; color: var(--gold-soft); font-weight: 700; }
+    .riddle-box.is-revealed .riddle-veiled { display: none; }
+    .riddle-box.is-revealed .riddle-answer {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(12 * var(--u));
+    }
+
+    .snap-tile {
+      display: inline-block;
+      background-color: rgba(212, 180, 90, 0.2);
+      border: 1px solid var(--gold);
+      padding: calc(2 * var(--u)) calc(10 * var(--u));
+      border-radius: calc(4 * var(--u));
+    }
+
+    .riddle-box.is-revealed .snap-left {
+      animation: snapL 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .riddle-box.is-revealed .snap-right {
+      animation: snapR 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes snapL {
+      from { transform: translateX(calc(-16 * var(--u))); opacity: 0; }
+      to   { transform: translateX(calc(6 * var(--u))); opacity: 1; }
+    }
+    @keyframes snapR {
+      from { transform: translateX(calc(16 * var(--u))); opacity: 0; }
+      to   { transform: translateX(calc(-6 * var(--u))); opacity: 1; }
+    }
+
+    /* --- Slide 12: Live Expression Step-by-Step Collapse Bar --- */
+    .op-list {
+      display: flex;
+      flex-direction: column;
+      gap: calc(14 * var(--u));
+      flex: 1;
+      justify-content: center;
+    }
+
+    .op-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(16 * var(--u)) calc(22 * var(--u));
+      background-color: var(--strip-slate);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sm);
+    }
+
+    .op-left {
+      display: flex;
+      align-items: center;
+      gap: calc(18 * var(--u));
+    }
+
+    .op-sym {
+      font-family: var(--font-mono);
+      font-size: calc(28 * var(--u));
+      font-weight: 700;
+      color: var(--gold);
+      min-width: calc(58 * var(--u));
+      text-align: center;
+      background-color: var(--code-bg);
+      padding: calc(6 * var(--u)) calc(8 * var(--u));
+      border-radius: calc(4 * var(--u));
+      border: 1px solid var(--border-main);
+    }
+
+    .op-name {
+      font-size: calc(26 * var(--u) * var(--ts));
+      font-weight: 600;
+      color: var(--text-white);
+    }
+
+    .op-sub {
+      display: block;
+      font-size: calc(20 * var(--u) * var(--ts));
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .op-ex {
+      font-family: var(--font-mono);
+      font-size: calc(24 * var(--u) * var(--ts));
+      color: var(--blue-soft);
+    }
+
+    .eval-stage {
+      background-color: var(--console-bg);
+      border-top: 1px solid var(--border-main);
+      padding: calc(18 * var(--u)) calc(28 * var(--u));
+      font-family: var(--font-mono);
+      display: flex;
+      flex-direction: column;
+      gap: calc(6 * var(--u));
+    }
+
+    .eval-formula {
+      font-size: calc(30 * var(--u) * var(--ts));
+      font-weight: 700;
+      color: var(--text-white);
+      min-height: calc(42 * var(--u));
+      display: flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+    }
+
+    .eval-hl {
+      background-color: rgba(212, 180, 90, 0.25);
+      border-bottom: 2px solid var(--gold);
+      color: var(--gold-soft);
+      padding: 0 calc(8 * var(--u));
+      border-radius: calc(4 * var(--u));
+    }
+
+    /* --- Slide 13: SVG Pizza Split + Power Counter --- */
+    .pizza-panel {
+      display: grid;
+      grid-template-columns: calc(245 * var(--u)) 1fr;
+      gap: calc(22 * var(--u));
+      align-items: center;
+    }
+
+    .pizza-svg-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: calc(12 * var(--u));
+    }
+
+    .pizza-svg {
+      width: calc(224 * var(--u));
+      height: calc(224 * var(--u));
+      overflow: visible;
+    }
+
+    .pizza-label {
+      font-family: var(--font-mono);
+      font-size: calc(17 * var(--u));
+      color: var(--text-body);
+      text-align: center;
+      transition: color 0.3s ease;
+    }
+
+    .pizza-slice {
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 100px 100px;
+    }
+
+    /* --- Slide 15: Live Flowchart Decision Gate (SVG) + Grade Buttons --- */
+    .cmp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: calc(10 * var(--u));
+      margin-top: calc(10 * var(--u));
+    }
+
+    .cmp-item {
+      font-family: var(--font-mono);
+      font-size: calc(20 * var(--u) * var(--ts));
+      color: var(--text-body);
+      background-color: var(--code-bg);
+      padding: calc(9 * var(--u)) calc(14 * var(--u));
+      border-radius: calc(4 * var(--u));
+      border: 1px solid var(--border-sub);
+    }
+
+    .cmp-item strong {
+      color: var(--gold-soft);
+      margin-right: calc(8 * var(--u));
+    }
+
+    .grade-pills {
+      display: flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+    }
+
+    .decision-svg-wrap {
+      margin-top: calc(12 * var(--u));
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sm);
+      padding: calc(10 * var(--u)) calc(16 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .decision-svg {
+      width: 100%;
+      height: calc(84 * var(--u));
+    }
+
+    .flow-branch {
+      fill: none;
+      stroke: var(--border-main);
+      stroke-width: 3;
+      transition: stroke 0.35s ease, stroke-width 0.35s ease;
+    }
+
+    .flow-branch.is-tak { stroke: var(--ok-green); stroke-width: 4; }
+    .flow-branch.is-nie { stroke: var(--gold); stroke-width: 4; }
+
+    /* --- Slide 16: Loop Progress Meters (FOR + WHILE) --- */
+    .loop-meters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: calc(14 * var(--u));
+      margin-top: calc(14 * var(--u));
+    }
+
+    .meter-box {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius-sm);
+      padding: calc(14 * var(--u)) calc(18 * var(--u));
+      display: flex;
+      flex-direction: column;
+      gap: calc(10 * var(--u));
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: calc(17 * var(--u));
+      color: var(--text-muted);
+    }
+
+    .meter-head strong { color: var(--gold-soft); }
+
+    .meter-track {
+      height: calc(10 * var(--u));
+      background-color: var(--border-sub);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .meter-fill.blue { background-color: var(--blue); }
+    .meter-fill.gold { background-color: var(--gold); }
+
+    /* --- Slide 17: Binary Bit Ticker + Flying Plane --- */
+    .binary-ticker {
+      margin-top: calc(14 * var(--u));
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-sub);
+      border-radius: var(--radius-sm);
+      padding: calc(10 * var(--u)) calc(16 * var(--u));
+      font-family: var(--font-mono);
+      font-size: calc(17 * var(--u));
+      color: var(--blue-soft);
+      letter-spacing: calc(2 * var(--u));
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .antigrav-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+      background-color: var(--code-header);
+      border: 1px solid var(--blue);
+      border-radius: var(--radius-sm);
+      padding: calc(9 * var(--u)) calc(16 * var(--u));
+      font-family: var(--font-mono);
+      font-size: calc(18 * var(--u));
+      color: var(--blue-soft);
+      opacity: 0.35;
+      transform: translateY(calc(4 * var(--u)));
+      transition: opacity 0.4s ease, border-color 0.4s ease;
+    }
+
+    .antigrav-badge.is-floating {
+      opacity: 1;
+      border-color: var(--gold);
+      color: var(--gold-soft);
+      animation: planeLift 2.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes planeLift {
+      from { transform: translate(0, calc(-2 * var(--u))) rotate(-4deg); }
+      to   { transform: translate(calc(12 * var(--u)), calc(-14 * var(--u))) rotate(6deg); }
+    }
+
+    /* --- Slide 18: Final Banner + Subtle Checkmark Sequence --- */
+    .summary-row {
+      display: flex;
+      align-items: center;
+      gap: calc(14 * var(--u));
+      padding: calc(6 * var(--u)) 0;
+    }
+
+    .sum-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: calc(26 * var(--u));
+      height: calc(26 * var(--u));
+      border-radius: 50%;
+      border: 2px solid var(--border-main);
+      color: transparent;
+      font-size: calc(15 * var(--u));
+      font-weight: 700;
+      flex-shrink: 0;
+      transition: border-color 0.35s ease, color 0.35s ease, background-color 0.35s ease, transform 0.35s ease;
+    }
+
+    .sum-check.is-checked {
+      border-color: var(--ok-green);
+      background-color: rgba(109, 190, 141, 0.18);
+      color: var(--ok-green);
+      transform: scale(1.08);
+    }
+
+    .final-banner {
+      background-color: var(--card-navy);
+      border: 1px solid var(--border-main);
+      border-left: calc(6 * var(--u)) solid var(--gold);
+      border-radius: var(--radius);
+      padding: calc(30 * var(--u)) calc(40 * var(--u));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: calc(36 * var(--u));
+      flex-shrink: 0;
+    }
+
+    .final-banner h3 {
+      font-size: calc(38 * var(--u) * var(--ts));
+      color: var(--gold);
+      margin-bottom: calc(8 * var(--u));
+    }
+
+    .final-banner p {
+      font-size: calc(26 * var(--u) * var(--ts));
+      color: var(--text-body);
+    }
+
+    .final-sign {
+      text-align: right;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      border-left: 1px solid var(--border-main);
+      padding-left: calc(34 * var(--u));
+    }
+
+    .final-sign strong {
+      display: block;
+      font-size: calc(28 * var(--u));
+      color: var(--text-white);
+      margin-bottom: calc(4 * var(--u));
+    }
+
+    .final-sign span {
+      font-size: calc(19 * var(--u));
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       8. INTERAKTYWNA KWADRATOWA MAPA Z KABELKAMI (PAN / ZOOM / ZWIEDZANIE)
+       ========================================================================== */
+    #map-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      padding: calc(20 * var(--u)) calc(32 * var(--u)) calc(74 * var(--u)) calc(32 * var(--u));
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(1.04);
+      pointer-events: none;
+      transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0.38s ease;
+    }
+
+    body.map-open #map-overlay {
+      opacity: 1;
+      visibility: visible;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+
+    .map-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: calc(12 * var(--u));
+      margin-bottom: calc(14 * var(--u));
+      border-bottom: 1px solid var(--border-sub);
+      flex-shrink: 0;
+      gap: calc(16 * var(--u));
+    }
+
+    .map-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: calc(16 * var(--u));
+    }
+
+    .map-kicker {
+      font-family: var(--font-mono);
+      font-size: calc(14 * var(--u));
+      font-weight: 700;
+      letter-spacing: calc(1.8 * var(--u));
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .map-title {
+      font-size: calc(28 * var(--u));
+      font-weight: 800;
+      color: var(--text-white);
+    }
+
+    .map-legend {
+      display: flex;
+      align-items: center;
+      gap: calc(18 * var(--u));
+      font-family: var(--font-mono);
+      font-size: calc(13.5 * var(--u));
+      color: var(--text-muted);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: calc(10 * var(--u));
+      height: calc(10 * var(--u));
+      border-radius: 50%;
+      margin-right: calc(6 * var(--u));
+    }
+
+    /* Square-framed explorable workspace */
+    .map-viewport {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      background-color: rgba(12, 17, 24, 0.72);
+      border: 1px solid var(--border-main);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .map-viewport.is-dragging {
+      cursor: grabbing;
+    }
+
+    /* Subtle circuit grid inside the explorable square */
+    #map-world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1460px;
+      height: 1460px;
+      transform-origin: 0 0;
+      background-color: rgba(16, 23, 33, 0.88);
+      background-image:
+        linear-gradient(to right, rgba(95, 149, 202, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(95, 149, 202, 0.07) 1px, transparent 1px);
+      background-size: 40px 40px;
+      border: 2px solid var(--border-main);
+      border-radius: 14px;
+      box-shadow: 0 0 0 1px rgba(212, 180, 90, 0.16), 0 30px 90px rgba(0, 0, 0, 0.65);
+      will-change: transform;
+    }
+
+    .map-world-corner {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+    .map-world-corner.tl { top: 22px; left: 28px; color: var(--gold); }
+    .map-world-corner.tr { top: 22px; right: 28px; }
+    .map-world-corner.bl { bottom: 20px; left: 28px; }
+    .map-world-corner.br { bottom: 20px; right: 28px; color: var(--blue-soft); }
+
+    #map-cables-svg {
+      position: absolute;
+      inset: 0;
+      width: 1460px;
+      height: 1460px;
+      pointer-events: none;
+      z-index: 1;
+      overflow: visible;
+    }
+
+    .cable-casing {
+      fill: none;
+      stroke: #0B1017;
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .cable-wire {
+      fill: none;
+      stroke: #34506E;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .cable-wire.is-visited {
+      stroke: var(--blue);
+    }
+
+    .cable-wire.is-active-seg {
+      stroke: var(--gold);
+      stroke-width: 4.5;
+    }
+
+    .cable-signal {
+      fill: none;
+      stroke: var(--gold-soft);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 22 140;
+      animation: cableSignalFlow 3.4s linear infinite;
+    }
+
+    @keyframes cableSignalFlow {
+      0%   { stroke-dashoffset: 162; }
+      100% { stroke-dashoffset: 0; }
+    }
+
+    .cable-pin {
+      fill: #162334;
+      stroke: var(--blue-soft);
+      stroke-width: 2.2;
+    }
+
+    .cable-pin.is-gold {
+      fill: var(--gold);
+      stroke: #0C1118;
+    }
+
+    #map-nodes-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+
+    .map-node {
+      position: absolute;
+      width: 268px;
+      height: 196px;
+      background-color: var(--card-navy);
+      border: 1.5px solid var(--border-main);
+      border-top: 4px solid var(--blue);
+      border-radius: 9px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.2s ease,
+                  background-color 0.2s ease,
+                  box-shadow 0.2s ease;
+    }
+
+    .map-node.zone-gold {
+      border-top-color: var(--gold);
+    }
+
+    .map-node:hover {
+      transform: translateY(-5px) scale(1.03);
+      border-color: var(--blue-soft);
+      background-color: var(--card-navy-hover);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55);
+      z-index: 10;
+    }
+
+    .map-node.is-visited {
+      border-color: rgba(95, 149, 202, 0.72);
+    }
+
+    .map-node.is-current {
+      border: 2.5px solid var(--gold);
+      border-top-width: 5px;
+      background-color: #213650;
+      box-shadow: 0 0 0 5px rgba(212, 180, 90, 0.24), 0 16px 38px rgba(0, 0, 0, 0.55);
+      z-index: 8;
+    }
+
+    .map-node-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .map-node-zone {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+    }
+
+    .map-wire {
+      margin: 8px 0;
+      height: 58px;
+      display: flex;
+      gap: 6px;
+      opacity: 0.82;
+    }
+
+    .mw-col {
+      flex: 1;
+      background-color: rgba(12, 17, 24, 0.55);
+      border: 1px solid rgba(49, 72, 99, 0.5);
+      border-radius: 4px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .mw-col.mw-code {
+      background-color: rgba(12, 17, 24, 0.85);
+      border-left: 2.5px solid var(--gold);
+    }
+
+    .mw-bar {
+      height: 4px;
+      border-radius: 2px;
+      background-color: rgba(203, 215, 227, 0.35);
+      width: 86%;
+    }
+
+    .mw-bar.short { width: 56%; background-color: rgba(212, 180, 90, 0.62); }
+    .mw-bar.blue  { width: 72%; background-color: rgba(95, 149, 202, 0.68); }
+
+    .map-node-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-white);
+      line-height: 1.24;
+    }
+
+    .map-node-trans {
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--blue-soft);
+      text-transform: uppercase;
+    }
+
+    .map-controls {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background-color: rgba(12, 17, 24, 0.92);
+      border: 1px solid var(--border-main);
+      border-radius: 7px;
+      padding: 6px 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    .map-ctrl-btn {
+      background-color: var(--card-navy);
+      color: var(--text-white);
+      border: 1px solid var(--border-main);
+      border-radius: 4px;
+      padding: 6px 11px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+
+    .map-ctrl-btn:hover {
+      background-color: var(--card-navy-hover);
+      border-color: var(--gold);
+      color: var(--gold-soft);
+    }
+
+    .map-zoom-readout {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--gold-soft);
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .map-hint-chip {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      z-index: 20;
+      background-color: rgba(12, 17, 24, 0.88);
+      border: 1px solid var(--border-sub);
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* ==========================================================================
+       9. WELCOME LAUNCH OVERLAY & AUTO-HIDING HUD
+       ========================================================================== */
+    #launch-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background-color: rgba(11, 16, 23, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #launch-overlay.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .launch-card {
+      background-color: var(--card-navy);
+      border: 1px solid var(--border-main);
+      border-top: 4px solid var(--gold);
+      border-radius: 9px;
+      padding: 40px 46px;
+      max-width: 540px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.62);
+    }
+
+    .launch-kicker {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--gold);
+      margin-bottom: 10px;
+    }
+
+    .launch-title {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--text-white);
+      margin-bottom: 10px;
+    }
+
+    .launch-desc {
+      font-size: 15.5px;
+      color: var(--text-body);
+      line-height: 1.55;
+      margin-bottom: 26px;
+    }
+
+    .launch-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .btn-launch-primary {
+      background-color: var(--gold);
+      color: var(--code-bg);
+      border: none;
+      border-radius: 6px;
+      padding: 15px 24px;
+      font-family: var(--font-sans);
+      font-size: 16.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn-launch-primary:hover {
+      background-color: var(--gold-soft);
+      transform: translateY(-1px);
+    }
+
+    .btn-launch-secondary {
+      background-color: transparent;
+      color: var(--text-body);
+      border: 1px solid var(--border-main);
+      border-radius: 6px;
+      padding: 11px 20px;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .btn-launch-secondary:hover {
+      background-color: var(--code-header);
+      border-color: var(--blue);
+      color: var(--text-white);
+    }
+
+    #fs-toast {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 2100;
+      background-color: var(--hud-bg);
+      border: 1px solid var(--gold);
+      border-radius: 6px;
+      padding: 10px 20px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--gold-soft);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #fs-toast.is-shown {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Floating Bottom HUD */
+    #hud {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1100;
+      background-color: var(--hud-bg);
+      border: 1px solid var(--border-main);
+      border-radius: 8px;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    body.hud-hidden:not(.map-open) #hud {
+      opacity: 0;
+      transform: translateX(-50%) translateY(18px);
+      pointer-events: none;
+    }
+
+    .hud-btn {
+      background-color: var(--card-navy);
+      color: var(--text-white);
+      border: 1px solid var(--border-main);
+      border-radius: 5px;
+      padding: 7px 12px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover:not(:disabled) {
+      background-color: var(--card-navy-hover);
+      border-color: var(--blue);
+    }
+
+    .hud-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .hud-btn.primary {
+      border-color: var(--gold);
+      color: var(--gold-soft);
+    }
+
+    .hud-btn.active {
+      background-color: var(--gold);
+      color: var(--code-bg);
+      border-color: var(--gold);
+    }
+
+    .hud-status {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 122px;
+      gap: 2px;
+    }
+
+    #hud-counter {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-white);
+      letter-spacing: 1px;
+    }
+
+    #hud-transition {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--gold);
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 22px;
+      background-color: var(--border-sub);
+    }
+
+    @media (max-width: 820px) {
+      #hud { gap: 5px; padding: 6px 8px; }
+      .hud-btn { padding: 6px 7px; font-size: 11px; }
+      .hud-status { min-width: 68px; }
+      #hud-transition { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CONTINUOUSLY DRIFTING 4K STARFIELD CANVAS -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- TOP PROGRESS BAR -->
+  <div id="top-progress-track"><div id="top-progress-fill"></div></div>
+  <div id="fs-toast">Pełny ekran zablokowany przez ramkę — naciśnij F11</div>
+
+  <!-- WELCOME LAUNCH OVERLAY -->
+  <div id="launch-overlay">
+    <div class="launch-card">
+      <div class="launch-kicker">INFORMATYKA &nbsp;|&nbsp; KLASA 8</div>
+      <h1 class="launch-title">Podstawy Pythona</h1>
+      <p class="launch-desc">
+        Interaktywna prezentacja dla klasy 8 z automatycznymi animacjami, przelotami 3D oraz kwadratową mapą trasy.<br>
+        Sterowanie: strzałki / Spacja (slajdy), <strong>M</strong> (mapa), <strong>P</strong> (pauza), <strong>R</strong> (zagadka), <strong>F</strong> (pełny ekran).
+      </p>
+      <div class="launch-actions">
+        <button id="btn-start-fs" class="btn-launch-primary" type="button">▶ Rozpocznij pokaz (Pełny ekran)</button>
+        <button id="btn-start-win" class="btn-launch-secondary" type="button">Otwórz w bieżącym oknie</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERAKTYWNA KWADRATOWA MAPA Z KABELKAMI -->
+  <section id="map-overlay" aria-label="Interaktywna mapa prezentacji">
+    <div class="map-topbar">
+      <div class="map-title-group">
+        <span class="map-kicker">MAPA KWADRATOWA &nbsp;|&nbsp; 18 SLAJDÓW</span>
+        <h2 class="map-title">Podstawy Pythona — trasa połączona kabelkami</h2>
+      </div>
+      <div class="map-legend">
+        <span><i class="legend-dot" style="background: var(--gold);"></i>Aktywny slajd</span>
+        <span><i class="legend-dot" style="background: var(--blue);"></i>Omówiony</span>
+        <span>Przeciągnij myszką lub użyj WASD / strzałek</span>
+      </div>
+    </div>
+    <div class="map-viewport" id="map-viewport">
+      <div id="map-world">
+        <span class="map-world-corner tl">START // 01</span>
+        <span class="map-world-corner tr">PLANSZA 1460 × 1460</span>
+        <span class="map-world-corner bl">PYTHON · KLASA 8</span>
+        <span class="map-world-corner br">FINAŁ // 18</span>
+        <svg id="map-cables-svg" viewBox="0 0 1460 1460" aria-hidden="true"></svg>
+        <div id="map-nodes-layer"></div>
+      </div>
+      <div class="map-hint-chip">Chwyć tło i przesuwaj · Kółko myszy = przybliż · Kliknij pole = przejdź do slajdu</div>
+      <div class="map-controls">
+        <button id="map-zoom-out" class="map-ctrl-btn" type="button" title="Oddal">−</button>
+        <span id="map-zoom-readout" class="map-zoom-readout">65%</span>
+        <button id="map-zoom-in" class="map-ctrl-btn" type="button" title="Przybliż">+</button>
+        <button id="map-fit-btn" class="map-ctrl-btn" type="button">Cały kwadrat</button>
+        <button id="map-focus-btn" class="map-ctrl-btn" type="button">Aktywny</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FULL-SCREEN 3D PRESENTATION STAGE -->
+  <main id="stage-viewport">
+    <div id="stage-camera">
+
+      <!-- ==================== SLAJD 01 / 18 ==================== -->
+      <section class="slide" data-index="0">
+        <div class="slide-body">
+          <div class="cover-layout">
+            <div class="cover-left anim-left">
+              <div class="cover-kicker">INFORMATYKA &nbsp;|&nbsp; KLASA 8</div>
+              <h1 class="cover-title">Podstawy<br><span>Pythona</span></h1>
+              <p class="cover-subtitle">Pierwsze kroki w programowaniu</p>
+              <div class="cover-terminal-pill">
+                <span id="s1-typed">&gt;&gt;&gt; python lekcja.py</span><span class="blink-cursor"></span>
+              </div>
+              <div class="cover-authors-wrap">
+                <div class="cover-authors-label">PRZYGOTOWALI:</div>
+                <div class="cover-authors-names">Marcel i Hubert</div>
+              </div>
+            </div>
+            <div class="navy-card accent-left-gold plan-card anim-right">
+              <div class="card-title">PLAN LEKCJI</div>
+              <div class="plan-row"><span class="plan-num">01</span> Czym jest programowanie i Python</div>
+              <div class="plan-row"><span class="plan-num">02</span> Jak zacząć i składnia Pythona</div>
+              <div class="plan-row"><span class="plan-num">03</span> Wyświetlanie tekstu i zmienne</div>
+              <div class="plan-row"><span class="plan-num">04</span> Prosta matematyka w kodzie</div>
+              <div class="plan-row"><span class="plan-num">05</span> Pytania, warunki, pętle i błędy</div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 02 / 18 ==================== -->
+      <section class="slide" data-index="1">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">01 &nbsp;|&nbsp; PODSTAWY</span>
+            <span class="slide-num-tag">02 / 18</span>
+          </div>
+          <h2 class="slide-title">Co to w ogóle jest język programowania?</h2>
+          <p class="slide-subtitle">Jak człowiek wydaje polecenia komputerowi</p>
+        </header>
+        <div class="slide-body">
+          <div class="s2-layout anim-item">
+            <div class="s2-rail">
+              <div class="s2-rail-line"></div>
+              <div class="s2-rail-fill" id="s2-rail-fill"></div>
+              <div class="s2-node" id="s2-node-0">1</div>
+              <div class="s2-node" id="s2-node-1">2</div>
+              <div class="s2-node" id="s2-node-2">3</div>
+            </div>
+            <div class="h-stack">
+              <div class="h-card">
+                <div class="h-card-title">Komputer sam nie myśli</div>
+                <div class="h-card-desc">Zrobi dokładnie to, co mu napiszemy — nic więcej i nic mniej.</div>
+              </div>
+              <div class="h-card gold">
+                <div class="h-card-title">Jak przepis lub instrukcja LEGO</div>
+                <div class="h-card-desc">Program to lista prostych kroków ułożonych po kolei od góry do dołu.</div>
+              </div>
+              <div class="h-card">
+                <div class="h-card-title">Język programowania</div>
+                <div class="h-card-desc">Zestaw prostych słów i znaków, dzięki którym wydajemy komputerowi polecenia.</div>
+              </div>
+            </div>
+          </div>
+          <div class="strip-note anim-item">
+            <span><strong>Zasada:</strong> Komputer zawsze czyta program dokładnie po kolei.</span>
+            <span class="s2-status-bar" id="s2-status">Krok 1 / 3</span>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 03 / 18 ==================== -->
+      <section class="slide" data-index="2">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">01 &nbsp;|&nbsp; PODSTAWY</span>
+            <span class="slide-num-tag">03 / 18</span>
+          </div>
+          <h2 class="slide-title">Czym jest Python i gdzie go spotykamy?</h2>
+          <p class="slide-subtitle">Jeden z najprostszych i najpopularniejszych języków na świecie</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="navy-card accent-left-gold anim-left">
+              <div class="card-title">3 rzeczy na start</div>
+              <ul class="clean-list">
+                <li><strong>Prosty zapis:</strong> Polecenia przypominają zwykły język angielski.</li>
+                <li><strong>Rok 1991:</strong> Stworzył go programista z Holandii.</li>
+                <li><strong>Skąd nazwa?</strong> Nie od węża — od starego serialu komediowego „Monty Python”.</li>
+              </ul>
+            </div>
+            <div class="grid-2x2 anim-right">
+              <div class="icon-box-card accent-left-blue">
+                <div class="icon-box-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="#5F95CA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="14" rx="2"/>
+                    <path d="M8 20h8M12 18v2"/>
+                    <line class="svg-eq-1" x1="9" y1="9" x2="9" y2="15" stroke="#D4B45A" stroke-width="2.2"/>
+                    <line class="svg-eq-2" x1="12" y1="8" x2="12" y2="15" stroke="#5F95CA" stroke-width="2.2"/>
+                    <line class="svg-eq-3" x1="15" y1="10" x2="15" y2="15" stroke="#D4B45A" stroke-width="2.2"/>
+                  </svg>
+                  Aplikacje
+                </div>
+                <div class="icon-box-desc">YouTube, Instagram, Spotify</div>
+              </div>
+              <div class="icon-box-card accent-left-gold">
+                <div class="icon-box-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="#D4B45A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="6" y1="7" x2="12" y2="12" stroke="#5F95CA"/>
+                    <line x1="6" y1="17" x2="12" y2="12" stroke="#5F95CA"/>
+                    <line x1="12" y1="12" x2="18" y2="7" stroke="#5F95CA"/>
+                    <line x1="12" y1="12" x2="18" y2="17" stroke="#5F95CA"/>
+                    <circle class="svg-ai-1" cx="6" cy="7" r="2.2" fill="#D4B45A"/>
+                    <circle class="svg-ai-2" cx="6" cy="17" r="2.2" fill="#5F95CA"/>
+                    <circle class="svg-ai-3" cx="12" cy="12" r="2.6" fill="#E8D28C"/>
+                    <circle class="svg-ai-1" cx="18" cy="7" r="2.2" fill="#5F95CA"/>
+                    <circle class="svg-ai-2" cx="18" cy="17" r="2.2" fill="#D4B45A"/>
+                  </svg>
+                  Sztuczna AI
+                </div>
+                <div class="icon-box-desc">Chatboty, roboty, rozpoznawanie obrazów</div>
+              </div>
+              <div class="icon-box-card accent-left-gold">
+                <div class="icon-box-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="#D4B45A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <g class="svg-cube-rot">
+                      <polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5 12 3"/>
+                      <path d="M12 21V12M20 7.5l-8 4.5-8-4.5" stroke="#5F95CA"/>
+                    </g>
+                  </svg>
+                  Gry i 3D
+                </div>
+                <div class="icon-box-desc">Proste gry 2D i program Blender</div>
+              </div>
+              <div class="icon-box-card accent-left-blue">
+                <div class="icon-box-head">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="#5F95CA" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="5" fill="rgba(95,149,202,0.18)"/>
+                    <circle cx="12" cy="12" r="9.5" stroke-dasharray="3 3" stroke="rgba(144,188,230,0.45)"/>
+                    <g class="svg-orbit">
+                      <circle cx="12" cy="2.5" r="2.1" fill="#D4B45A" stroke="none"/>
+                    </g>
+                  </svg>
+                  Nauka i NASA
+                </div>
+                <div class="icon-box-desc">Obliczenia i badania kosmosu</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 04 / 18 ==================== -->
+      <section class="slide" data-index="3">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">02 &nbsp;|&nbsp; PIERWSZY KROK</span>
+            <span class="slide-num-tag">04 / 18</span>
+          </div>
+          <h2 class="slide-title">Jak w ogóle zacząć pisać w Pythonie?</h2>
+          <p class="slide-subtitle">Wystarczą trzy proste kroki</p>
+        </header>
+        <div class="slide-body">
+          <div class="steps-flow anim-item">
+            <div class="step-card">
+              <div class="step-num">01</div>
+              <div class="step-title">Otwórz program</div>
+              <div class="step-desc">Program Pythona na komputerze (np. IDLE) albo stronę w przeglądarce.</div>
+            </div>
+            <div class="step-arrow">
+              <svg viewBox="0 0 36 36" fill="none"><path d="M4 18h26M22 10l8 8-8 8" stroke="#D4B45A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="step-card gold">
+              <div class="step-num">02</div>
+              <div class="step-title">Napisz kod</div>
+              <div class="step-desc">Wpisuj polecenia jedno pod drugim — od góry do dołu.</div>
+            </div>
+            <div class="step-arrow">
+              <svg viewBox="0 0 36 36" fill="none"><path d="M4 18h26M22 10l8 8-8 8" stroke="#5F95CA" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="step-card">
+              <div class="step-num">03</div>
+              <div class="step-title">Uruchom (F5)</div>
+              <div class="step-desc">Kliknij przycisk Uruchom (Run) i zobacz wynik na ekranie.</div>
+            </div>
+          </div>
+          <div class="s4-track-wrap anim-item">
+            <span style="font-size: calc(23 * var(--u) * var(--ts)); color: var(--text-body);">Pliki Pythona zapisujemy z końcówką <span class="inline-code">.py</span> (np. <span class="inline-code">lekcja.py</span>)</span>
+            <span class="s4-stage-tag" id="s4-stage-tag">1/3: Otwieram lekcja.py...</span>
+            <div class="s4-track-rail" id="s4-rail"></div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 05 / 18 ==================== -->
+      <section class="slide" data-index="4">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">02 &nbsp;|&nbsp; PIERWSZY KROK</span>
+            <span class="slide-num-tag">05 / 18</span>
+          </div>
+          <h2 class="slide-title">Dwa okna: Edytor i Konsola</h2>
+          <p class="slide-subtitle">Gdzie piszemy polecenia, a gdzie komputer pokazuje wynik</p>
+        </header>
+        <div class="slide-body">
+          <div class="ed-con-grid anim-item">
+            <div class="navy-card accent-left-blue">
+              <div>
+                <div class="card-kicker">TU PISZEMY POLECENIA</div>
+                <div class="card-title">1. Edytor kodu</div>
+              </div>
+              <ul class="clean-list">
+                <li>Wygląda jak zwykły Notatnik z kolorami.</li>
+                <li>Tutaj wpisujemy i poprawiamy nasz program.</li>
+                <li>Dopiero po kliknięciu Uruchom kod rusza.</li>
+              </ul>
+              <div class="mini-sim-out" style="color: var(--blue-soft);">
+                <span id="s5-typed"></span><span class="blink-cursor"></span>
+              </div>
+            </div>
+
+            <div class="bridge-col">
+              <div class="bridge-badge" id="s5-badge">▶ F5</div>
+              <div class="bridge-track"><div class="bridge-pulse" id="s5-pulse"></div></div>
+            </div>
+
+            <div class="dark-card accent-left-gold">
+              <div>
+                <div class="card-kicker">TU WIDZIMY WYNIK</div>
+                <div class="card-title">2. Konsola (okno wyników)</div>
+              </div>
+              <ul class="clean-list">
+                <li>Tutaj komputer pokazuje gotowe wyniki.</li>
+                <li>W tym oknie odpowiadamy na pytania programu.</li>
+                <li>Jeśli zrobimy literówkę, tutaj pojawi się podpowiedź.</li>
+              </ul>
+              <div class="mini-sim-out" id="s5-console">&gt;&gt;&gt; Oczekiwanie...</div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 06 / 18 (SKŁADNIA CZ. 1 + SCANNER BEAM) ==================== -->
+      <section class="slide" data-index="5">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">03 &nbsp;|&nbsp; SKŁADNIA JĘZYKA PYTHON</span>
+            <span class="slide-num-tag">06 / 18</span>
+          </div>
+          <h2 class="slide-title">Co to jest składnia Pythona? (cz. 1)</h2>
+          <p class="slide-subtitle">Składnia to zasady poprawnego pisania kodu — jak gramatyka i ortografia w języku polskim</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-blue anim-left">
+              <div>
+                <div class="card-title">Składnia — podstawowe reguły</div>
+                <ul class="clean-list">
+                  <li><strong>1. Jedna linia = jedno polecenie:</strong> Komputer czyta kod od góry do dołu. Po każdym poleceniu wciskamy Enter (bez średników).</li>
+                  <li><strong>2. Komentarze (#):</strong> Tekst po znaku kratki komputer omija — to zwykła notatka dla człowieka.</li>
+                </ul>
+              </div>
+              <div class="syntax-analogy">
+                <strong>Proste porównanie:</strong> W języku polskim mamy kropki i ortografię. W Pythonie te zasady nazywają się <strong>składnią</strong> — jeśli ją złamiemy, komputer nie zrozumie polecenia.
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">skladnia_podstawy.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body" id="s6-body">
+                <div class="scanner-beam" id="s6-beam"></div>
+                <div class="code-line" id="s6-l0"><span class="ln">1</span><span class="cm"># Komentarz — notatka dla człowieka</span><span class="line-tag tag-skip" id="s6-t0">POMINIĘTE</span></div>
+                <div class="code-line" id="s6-l1"><span class="ln">2</span><span class="fn">print</span>(<span class="str">"Krok pierwszy!"</span>)<span class="line-tag tag-run" id="s6-t1">WYKONANE</span></div>
+                <div class="code-line"><span class="ln">3</span></div>
+                <div class="code-line" id="s6-l2"><span class="ln">4</span><span class="cm"># Drugie polecenie w nowej linii:</span><span class="line-tag tag-skip" id="s6-t2">POMINIĘTE</span></div>
+                <div class="code-line" id="s6-l3"><span class="ln">5</span><span class="fn">print</span>(<span class="str">"Krok drugi!"</span>)<span class="line-tag tag-run" id="s6-t3">WYKONANE</span></div>
+              </div>
+              <div class="code-console" id="s6-console">
+                <span class="console-label">WYNIK W KONSOLI:</span>
+                Oczekiwanie na skanowanie...
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 07 / 18 (SKŁADNIA CZ. 2 + SYNTAX INSPECTOR) ==================== -->
+      <section class="slide" data-index="6">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">03 &nbsp;|&nbsp; SKŁADNIA JĘZYKA PYTHON</span>
+            <span class="slide-num-tag">07 / 18</span>
+          </div>
+          <h2 class="slide-title">Składnia Pythona: znaki, litery i wcięcia (cz. 2)</h2>
+          <p class="slide-subtitle">Elementy składni, których komputer zawsze pilnuje</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-gold anim-left">
+              <div class="card-title">Czego wymaga składnia?</div>
+              <ul class="clean-list">
+                <li><strong>3. Wielkość liter:</strong> Słowo <span class="inline-code">print</span> działa, ale <span class="inline-code">Print</span> wywoła błąd składni!</li>
+                <li><strong>4. Nawiasy i cudzysłowy:</strong> Każdy otwarty <span class="inline-code">(</span> lub <span class="inline-code">"</span> trzeba zamknąć.</li>
+                <li><strong>5. Dwukropek (:) i wcięcia (Tab):</strong> W warunkach i pętlach stawiamy <span class="inline-code">:</span>, a kod poniżej przesuwamy o 4 spacje.</li>
+              </ul>
+            </div>
+            <div class="code-panel anim-right" id="s7-code">
+              <div class="code-header">
+                <span class="code-filename">sprawdzanie_skladni.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line"><span class="ln">1</span><span class="cm"># Poprawna składnia (małe litery):</span></div>
+                <div class="code-line" id="s7-ok"><span class="ln">2</span><span class="fn">print</span>(<span class="str">"Działa!"</span>)<span class="syntax-badge ok" id="s7-b-ok">✓ POPRAWNA SKŁADNIA</span></div>
+                <div class="code-line"><span class="ln">3</span></div>
+                <div class="code-line"><span class="ln">4</span><span class="cm"># Błąd składni (duża litera P):</span></div>
+                <div class="code-line" id="s7-err"><span class="ln">5</span>Print(<span class="str">"Błąd!"</span>)<span class="syntax-badge err" id="s7-b-err">✗ BŁĄD (duże P)</span></div>
+                <div class="code-line"><span class="ln">6</span></div>
+                <div class="code-line"><span class="ln">7</span><span class="cm"># Dwukropek : oraz wcięcie (Tab):</span></div>
+                <div class="code-line"><span class="ln">8</span><span class="kw">if</span> <span class="num">5</span> &gt; <span class="num">2</span>:</div>
+                <div class="code-line" id="s7-ind"><span class="ln">9</span><span class="indent-dots">····</span><span class="fn">print</span>(<span class="str">"5 jest większe"</span>)<span class="syntax-badge tab" id="s7-b-tab">4 spacje (Tab)</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 08 / 18 (TYPEWRITER PRINT) ==================== -->
+      <section class="slide" data-index="7">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">04 &nbsp;|&nbsp; WYŚWIETLANIE</span>
+            <span class="slide-num-tag">08 / 18</span>
+          </div>
+          <h2 class="slide-title">Polecenie print() – pokazywanie na ekranie</h2>
+          <p class="slide-subtitle">Pierwsza komenda, którą napiszemy w Pythonie</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-blue anim-left">
+              <div class="card-title">3 proste zasady dla print()</div>
+              <ul class="clean-list">
+                <li><strong>Tekst w cudzysłowie:</strong> Zwykłe napisy zawsze zamykamy w <span class="inline-code">" "</span>.</li>
+                <li><strong>Liczby bez cudzysłowu:</strong> Liczby i obliczenia wpisujemy normalnie w nawiasach.</li>
+                <li><strong>Przecinek łączy:</strong> Tekst i liczbę rozdzielamy przecinkiem (Python sam doda spację).</li>
+              </ul>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">print_przyklad.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line"><span class="ln">1</span><span class="cm"># Zwykły tekst:</span></div>
+                <div class="code-line" id="s8-l0"><span class="ln">2</span><span class="fn">print</span>(<span class="str">"Cześć, klasa 8!"</span>)</div>
+                <div class="code-line"><span class="ln">3</span></div>
+                <div class="code-line"><span class="ln">4</span><span class="cm"># Wynik działania:</span></div>
+                <div class="code-line" id="s8-l1"><span class="ln">5</span><span class="fn">print</span>(<span class="num">10</span> + <span class="num">5</span>)</div>
+                <div class="code-line"><span class="ln">6</span></div>
+                <div class="code-line"><span class="ln">7</span><span class="cm"># Tekst i liczba razem:</span></div>
+                <div class="code-line" id="s8-l2"><span class="ln">8</span><span class="fn">print</span>(<span class="str">"Wynik:"</span>, <span class="num">15</span>, <span class="str">"pkt"</span>)</div>
+              </div>
+              <div class="code-console" id="s8-console">
+                <span class="console-label">DRUKOWANIE W KONSOLI:</span>
+                <span id="s8-typed"></span><span class="blink-cursor"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 09 / 18 (MECHANICAL COUNTER BOX) ==================== -->
+      <section class="slide" data-index="8">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">05 &nbsp;|&nbsp; ZMIENNE</span>
+            <span class="slide-num-tag">09 / 18</span>
+          </div>
+          <h2 class="slide-title">Zmienne – pudełka na dane</h2>
+          <p class="slide-subtitle">Jak zapamiętać tekst albo liczbę pod wybraną nazwą</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-gold anim-left">
+              <div class="card-title">Jak działają zmienne?</div>
+              <ul class="clean-list">
+                <li><strong>Podpisane pudełko:</strong> Zmienna przechowuje w pamięci wybraną wartość.</li>
+                <li><strong>Znak równości (=):</strong> Wkłada wartość do pudełka, np. <span class="inline-code">wiek = 14</span>.</li>
+                <li><strong>Nazwa bez spacji:</strong> Zamiast spacji używamy podkreślnika, np. <span class="inline-code">moj_wiek</span>.</li>
+              </ul>
+              <div class="mem-strip">
+                <div class="mem-box" id="s9-ram-imie">
+                  <span class="mem-label">imie</span>
+                  <div class="mem-val-slot"><span class="mem-val" id="s9-imie-val">"Kacper"</span></div>
+                </div>
+                <div class="mem-box" id="s9-ram-wiek">
+                  <span class="mem-label">wiek</span>
+                  <span class="mem-delta" id="s9-delta">+1</span>
+                  <div class="mem-val-slot"><span class="mem-val" id="s9-wiek-val">14</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">zmienne.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line" id="s9-l1"><span class="ln">1</span>imie = <span class="str">"Kacper"</span></div>
+                <div class="code-line" id="s9-l2"><span class="ln">2</span>wiek = <span class="num">14</span></div>
+                <div class="code-line"><span class="ln">3</span></div>
+                <div class="code-line"><span class="ln">4</span><span class="cm"># Zmieniamy wartość w pudełku:</span></div>
+                <div class="code-line" id="s9-l5"><span class="ln">5</span>wiek = wiek + <span class="num">1</span></div>
+                <div class="code-line"><span class="ln">6</span></div>
+                <div class="code-line" id="s9-l7"><span class="ln">7</span><span class="fn">print</span>(imie, <span class="str">"ma teraz"</span>, wiek, <span class="str">"lat"</span>)</div>
+              </div>
+              <div class="code-console">
+                <span class="console-label">WYNIK W KONSOLI:</span>
+                Kacper ma teraz <span id="s9-out-wiek">14</span> lat
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 10 / 18 (TYPE DETECTOR) ==================== -->
+      <section class="slide" data-index="9">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">06 &nbsp;|&nbsp; RODZAJE DANYCH</span>
+            <span class="slide-num-tag">10 / 18</span>
+          </div>
+          <h2 class="slide-title">Cztery podstawowe typy danych</h2>
+          <p class="slide-subtitle">Skąd komputer wie, czy ma przed sobą liczbę, czy zwykły napis</p>
+        </header>
+        <div class="slide-body">
+          <div class="navy-card anim-item" style="padding: 0; overflow: hidden; flex: 1;">
+            <table class="data-table" id="s10-table">
+              <thead>
+                <tr>
+                  <th style="width: 24%;">TYP W PYTHONIE</th>
+                  <th style="width: 48%;">CO TO JEST?</th>
+                  <th style="width: 28%;">PRZYKŁAD</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-row="0">
+                  <td><span class="type-name">int</span><span class="type-plain">liczba całkowita</span></td>
+                  <td>Zwykłe liczby bez ułamka</td>
+                  <td class="type-ex">7, &nbsp; 0, &nbsp; -12</td>
+                </tr>
+                <tr data-row="1">
+                  <td><span class="type-name">float</span><span class="type-plain">ułamek</span></td>
+                  <td>Liczby z ułamkiem — zawsze z <strong>KROPKĄ</strong>!</td>
+                  <td class="type-ex">3.14, &nbsp; 5.5</td>
+                </tr>
+                <tr data-row="2">
+                  <td><span class="type-name">str</span><span class="type-plain">napis / tekst</span></td>
+                  <td>Dowolny tekst w cudzysłowie</td>
+                  <td class="type-ex">"Python", &nbsp; "klasa 8"</td>
+                </tr>
+                <tr data-row="3">
+                  <td><span class="type-name">bool</span><span class="type-plain">prawda / fałsz</span></td>
+                  <td>Tylko dwie wartości (z wielkiej litery)</td>
+                  <td class="type-ex">True, &nbsp; False</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="type-detector-bar anim-item">
+            <span>Jak Python rozpoznaje dane:</span>
+            <div>
+              <span class="td-val" id="s10-det-val">14</span>
+              <span class="td-arrow">──▶</span>
+              <span class="td-badge" id="s10-det-type">int (liczba całkowita)</span>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 11 / 18 (ZAGADKA + SNAP TILES) ==================== -->
+      <section class="slide" data-index="10">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">06 &nbsp;|&nbsp; SZYBKA ZAGADKA DLA KLASY</span>
+            <span class="slide-num-tag">11 / 18</span>
+          </div>
+          <h2 class="slide-title">Liczba czy napis? Zobaczcie różnicę!</h2>
+          <p class="slide-subtitle">Dlaczego cudzysłów potrafi całkowicie zmienić wynik</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="code-panel anim-left">
+              <div class="code-header">
+                <span class="code-filename">liczby.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body" style="font-size: calc(34 * var(--u) * var(--ts));">
+                <div class="code-line"><span class="cm"># Dodajemy dwie liczby:</span></div>
+                <div class="code-line"><span class="fn">print</span>(<span class="num">2</span> + <span class="num">2</span>)</div>
+              </div>
+              <div class="code-console" style="font-size: calc(34 * var(--u) * var(--ts));">
+                <span class="console-label">WYNIK:</span>
+                4
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">napisy.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body" style="font-size: calc(34 * var(--u) * var(--ts));">
+                <div class="code-line"><span class="cm"># Dodajemy dwa napisy w cudzysłowie:</span></div>
+                <div class="code-line"><span class="fn">print</span>(<span class="str">"2"</span> + <span class="str">"2"</span>)</div>
+              </div>
+              <div id="riddle-trigger" class="code-console riddle-box" style="font-size: calc(29 * var(--u) * var(--ts));">
+                <span class="console-label">WYNIK:</span>
+                <span class="riddle-veiled">??? &nbsp;(Kliknij, aby odsłonić)</span>
+                <span class="riddle-answer">
+                  <span class="snap-tile snap-left">2</span><span class="snap-tile snap-right">2</span>
+                  <span style="font-size: 0.78em; color: var(--text-body);">(sklejony tekst!)</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="strip-note anim-item">
+            <span><strong>Ciekawostka:</strong> W Pythonie można pomnożyć tekst — <span class="inline-code">print("Ha" * 3)</span> daje: <strong id="s11-ha">HaHaHa!</strong></span>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 12 / 18 (EXPRESSION COLLAPSE) ==================== -->
+      <section class="slide" data-index="11">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">07 &nbsp;|&nbsp; MATEMATYKA</span>
+            <span class="slide-num-tag">12 / 18</span>
+          </div>
+          <h2 class="slide-title">Podstawowe działania matematyczne</h2>
+          <p class="slide-subtitle">Python działa dokładnie jak szybki kalkulator</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-blue anim-left">
+              <div class="op-list">
+                <div class="op-row">
+                  <div class="op-left"><span class="op-sym">+</span><span class="op-name">Dodawanie</span></div>
+                  <span class="op-ex">12 + 8 &nbsp;-&gt;&nbsp; 20</span>
+                </div>
+                <div class="op-row">
+                  <div class="op-left"><span class="op-sym">-</span><span class="op-name">Odejmowanie</span></div>
+                  <span class="op-ex">30 - 12 -&gt;&nbsp; 18</span>
+                </div>
+                <div class="op-row">
+                  <div class="op-left"><span class="op-sym">*</span><span class="op-name">Mnożenie (gwiazdka)</span></div>
+                  <span class="op-ex">6 * 7 &nbsp;&nbsp;-&gt;&nbsp; 42</span>
+                </div>
+                <div class="op-row">
+                  <div class="op-left"><span class="op-sym">/</span><span class="op-name">Dzielenie</span></div>
+                  <span class="op-ex">10 / 2 &nbsp;-&gt;&nbsp; 5.0</span>
+                </div>
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">matematyka.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line"><span class="ln">1</span>a = <span class="num">15</span></div>
+                <div class="code-line"><span class="ln">2</span>b = <span class="num">5</span></div>
+                <div class="code-line"><span class="ln">3</span><span class="fn">print</span>(<span class="str">"Suma:"</span>, a + b)</div>
+                <div class="code-line"><span class="ln">4</span><span class="fn">print</span>(<span class="str">"Iloczyn:"</span>, a * b)</div>
+                <div class="code-line"><span class="ln">5</span></div>
+                <div class="code-line"><span class="ln">6</span><span class="cm"># Kolejność działań jak w szkole:</span></div>
+                <div class="code-line" id="s12-l7"><span class="ln">7</span><span class="fn">print</span>(<span class="num">2</span> + <span class="num">2</span> * <span class="num">2</span>)      <span class="cm"># daje 6</span></div>
+                <div class="code-line" id="s12-l8"><span class="ln">8</span><span class="fn">print</span>((<span class="num">2</span> + <span class="num">2</span>) * <span class="num">2</span>)    <span class="cm"># daje 8</span></div>
+              </div>
+              <div class="eval-stage">
+                <span class="console-label" id="s12-eval-lbl">JAK KOMPUTER TO LICZY:</span>
+                <div class="eval-formula" id="s12-eval-formula">2 + <span class="eval-hl">2 * 2</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 13 / 18 (PIZZA SVG + POWER DOUBLER) ==================== -->
+      <section class="slide" data-index="12">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">07 &nbsp;|&nbsp; MATEMATYKA</span>
+            <span class="slide-num-tag">13 / 18</span>
+          </div>
+          <h2 class="slide-title">Dzielenie całkowite, reszta i potęgowanie</h2>
+          <p class="slide-subtitle">Trzy dodatkowe znaki na przykładzie dzielenia pizzy</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-gold anim-left">
+              <div class="op-list">
+                <div class="op-row">
+                  <div class="op-left">
+                    <span class="op-sym">//</span>
+                    <span class="op-name">Dzielenie całkowite<span class="op-sub">(tylko pełne całości)</span></span>
+                  </div>
+                  <span class="op-ex">10 // 3 -&gt; 3</span>
+                </div>
+                <div class="op-row">
+                  <div class="op-left">
+                    <span class="op-sym">%</span>
+                    <span class="op-name">Reszta z dzielenia<span class="op-sub">(tylko to, co zostało)</span></span>
+                  </div>
+                  <span class="op-ex">10 % 3 -&gt; 1</span>
+                </div>
+                <div class="op-row">
+                  <div class="op-left">
+                    <span class="op-sym">**</span>
+                    <span class="op-name">Potęgowanie<span class="op-sub">(dwie gwiazdki)</span></span>
+                  </div>
+                  <span class="op-ex">2 ** 3 -&gt; 8</span>
+                </div>
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">pizza.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="pizza-panel">
+                  <div class="pizza-svg-wrap">
+                    <svg class="pizza-svg" id="s13-pizza-svg" viewBox="0 0 200 200"></svg>
+                    <span class="pizza-label" id="s13-pizza-label">10 kawałków = całość</span>
+                  </div>
+                  <div>
+                    <div class="code-line"><span class="ln">1</span>kawalki = <span class="num">10</span></div>
+                    <div class="code-line"><span class="ln">2</span>osoby = <span class="num">3</span></div>
+                    <div class="code-line"><span class="ln">3</span></div>
+                    <div class="code-line" id="s13-l4"><span class="ln">4</span><span class="fn">print</span>(kawalki // osoby)</div>
+                    <div class="code-line" id="s13-l5"><span class="ln">5</span><span class="fn">print</span>(kawalki % osoby)</div>
+                    <div class="code-line" id="s13-l6"><span class="ln">6</span><span class="fn">print</span>(<span class="num">2</span> ** <span class="num">10</span>)</div>
+                  </div>
+                </div>
+              </div>
+              <div class="code-console" id="s13-console">
+                <span class="console-label">WYNIK W KONSOLI:</span>
+                Dla każdego: 3 &nbsp;&nbsp;|&nbsp;&nbsp; Reszta: 1 &nbsp;&nbsp;|&nbsp;&nbsp; 2 ** 10 = 1024
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 14 / 18 (LIVE TYPING INPUT) ==================== -->
+      <section class="slide" data-index="13">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">08 &nbsp;|&nbsp; PYTANIA I DECYZJE</span>
+            <span class="slide-num-tag">14 / 18</span>
+          </div>
+          <h2 class="slide-title">Wczytywanie danych – polecenie input()</h2>
+          <p class="slide-subtitle">Jak program zadaje pytanie i zapamiętuje odpowiedź z klawiatury</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-blue anim-left">
+              <div class="card-title">3 ważne rzeczy o input()</div>
+              <ul class="clean-list">
+                <li><strong>Czeka na wpis:</strong> Program staje i czeka, aż coś wpiszemy i naciśniemy Enter.</li>
+                <li><strong>Zawsze daje tekst:</strong> Nawet wpisana liczba jest najpierw zwykłym napisem.</li>
+                <li><strong>Zamiana na liczbę:</strong> Gdy chcemy liczyć, dodajemy <span class="inline-code">int()</span> przed <span class="inline-code">input()</span>.</li>
+              </ul>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">pytanie.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line" id="s14-l1"><span class="ln">1</span>imie = <span class="fn">input</span>(<span class="str">"Jak masz na imię? "</span>)</div>
+                <div class="code-line" id="s14-l2"><span class="ln">2</span>wiek = <span class="fn">int</span>(<span class="fn">input</span>(<span class="str">"Ile masz lat? "</span>))</div>
+                <div class="code-line"><span class="ln">3</span></div>
+                <div class="code-line" id="s14-l4"><span class="ln">4</span><span class="fn">print</span>(<span class="str">"Cześć,"</span>, imie)</div>
+                <div class="code-line" id="s14-l5"><span class="ln">5</span><span class="fn">print</span>(<span class="str">"Za rok masz:"</span>, wiek + <span class="num">1</span>)</div>
+              </div>
+              <div class="code-console" id="s14-console">
+                <span class="console-label">ROZMOWA W KONSOLI:</span>
+                <span id="s14-typed">Jak masz na imię? </span><span class="blink-cursor"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 15 / 18 (SVG FLOWCHART GATE) ==================== -->
+      <section class="slide" data-index="14">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">08 &nbsp;|&nbsp; PYTANIA I DECYZJE</span>
+            <span class="slide-num-tag">15 / 18</span>
+          </div>
+          <h2 class="slide-title">Warunki: if i else</h2>
+          <p class="slide-subtitle">Program sprawdza warunek i sam wybiera, co wyświetlić</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-gold anim-left">
+              <div>
+                <div class="card-title">Jak działają warunki?</div>
+                <ul class="clean-list" style="gap: calc(12 * var(--u));">
+                  <li><strong>if (jeśli):</strong> Wykonuje się, gdy warunek jest prawdziwy.</li>
+                  <li><strong>else (w przeciwnym razie):</strong> Wykonuje się, gdy warunek nie jest spełniony.</li>
+                </ul>
+              </div>
+              <div class="decision-svg-wrap">
+                <svg class="decision-svg" viewBox="0 0 420 90">
+                  <rect x="10" y="25" width="136" height="40" rx="5" fill="#162334" stroke="#D4B45A" stroke-width="2"/>
+                  <text x="78" y="50" text-anchor="middle" fill="#F0F4F8" font-family="Consolas, monospace" font-size="16" font-weight="700" id="s15-gate-txt">ocena &gt;= 5?</text>
+                  <path id="s15-path-tak" class="flow-branch is-tak" d="M 146 37 C 205 37, 210 20, 268 20"/>
+                  <path id="s15-path-nie" class="flow-branch" d="M 146 53 C 205 53, 210 70, 268 70"/>
+                  <rect x="268" y="4" width="142" height="32" rx="4" fill="#111C28" stroke="#6DBE8D" stroke-width="1.5"/>
+                  <text x="339" y="25" text-anchor="middle" fill="#6DBE8D" font-family="Consolas, monospace" font-size="14" font-weight="700">TAK -&gt; Super!</text>
+                  <rect x="268" y="54" width="142" height="32" rx="4" fill="#111C28" stroke="#D4B45A" stroke-width="1.5"/>
+                  <text x="339" y="75" text-anchor="middle" fill="#E8D28C" font-family="Consolas, monospace" font-size="14" font-weight="700">NIE -&gt; Poćwicz</text>
+                </svg>
+              </div>
+              <div class="cmp-grid">
+                <div class="cmp-item"><strong>==</strong> równe (dwa!)</div>
+                <div class="cmp-item"><strong>!=</strong> różne</div>
+                <div class="cmp-item"><strong>&gt;</strong> większe</div>
+                <div class="cmp-item"><strong>&gt;=</strong> większe lub równe</div>
+              </div>
+              <div class="demo-actions-row" style="justify-content: flex-start; margin-top: calc(10 * var(--u)); padding-top: calc(10 * var(--u));">
+                <div class="grade-pills" id="s15-grades">
+                  <button class="demo-btn secondary" type="button" data-grade="2">Ocena 2</button>
+                  <button class="demo-btn secondary" type="button" data-grade="4">4</button>
+                  <button class="demo-btn is-active-choice" type="button" data-grade="5">5</button>
+                  <button class="demo-btn secondary" type="button" data-grade="6">6</button>
+                </div>
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">warunek.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line"><span class="ln">1</span>ocena = <span class="num" id="s15-code-grade">5</span></div>
+                <div class="code-line"><span class="ln">2</span></div>
+                <div class="code-line hl-ok" id="s15-if-head"><span class="ln">3</span><span class="kw">if</span> ocena &gt;= <span class="num">5</span>:</div>
+                <div class="code-line hl-ok" id="s15-if-body"><span class="ln">4</span>    <span class="fn">print</span>(<span class="str">"Super wynik!"</span>)</div>
+                <div class="code-line" id="s15-else-head"><span class="ln">5</span><span class="kw">else</span>:</div>
+                <div class="code-line" id="s15-else-body"><span class="ln">6</span>    <span class="fn">print</span>(<span class="str">"Jeszcze poćwicz!"</span>)</div>
+                <div class="code-line"><span class="ln">7</span></div>
+                <div class="code-line"><span class="ln">8</span><span class="cm"># Pamiętaj o dwukropku : i wcięciu!</span></div>
+              </div>
+              <div class="code-console" id="s15-console">
+                <span class="console-label">DLA OCENA = 5:</span>
+                Super wynik!
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 16 / 18 (LOOP PROGRESS GAUGES) ==================== -->
+      <section class="slide" data-index="15">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">08 &nbsp;|&nbsp; POWTARZANIE KODU</span>
+            <span class="slide-num-tag">16 / 18</span>
+          </div>
+          <h2 class="slide-title">Proste pętle for i while</h2>
+          <p class="slide-subtitle">Jak powtórzyć polecenie wiele razy bez kopiowania linijek</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-blue anim-left">
+              <div class="card-title">Dwa rodzaje pętli</div>
+              <ul class="clean-list">
+                <li><strong>Pętla for:</strong> Gdy dokładnie wiemy, ile razy coś ma się powtórzyć (np. 3 razy).</li>
+                <li><strong>Pętla while:</strong> Działa dopóki warunek jest prawdziwy (np. odliczanie).</li>
+                <li><strong>Uwaga w while:</strong> Trzeba zmieniać licznik, żeby pętla się zatrzymała!</li>
+              </ul>
+              <div class="loop-meters">
+                <div class="meter-box">
+                  <div class="meter-head"><span>Pętla FOR</span><strong id="s16-for-val">0 / 3</strong></div>
+                  <div class="meter-track"><div class="meter-fill blue" id="s16-for-bar"></div></div>
+                </div>
+                <div class="meter-box">
+                  <div class="meter-head"><span>Pętla WHILE</span><strong id="s16-while-val">3</strong></div>
+                  <div class="meter-track"><div class="meter-fill gold" id="s16-while-bar" style="width: 100%;"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">petle.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line"><span class="ln">1</span><span class="cm"># Pętla FOR (3 razy):</span></div>
+                <div class="code-line"><span class="ln">2</span><span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(<span class="num">1</span>, <span class="num">4</span>):</div>
+                <div class="code-line" id="s16-for-b"><span class="ln">3</span>    <span class="fn">print</span>(<span class="str">"Krok numer"</span>, i)</div>
+                <div class="code-line"><span class="ln">4</span></div>
+                <div class="code-line"><span class="ln">5</span><span class="cm"># Pętla WHILE (odliczanie):</span></div>
+                <div class="code-line"><span class="ln">6</span>licznik = <span class="num">3</span></div>
+                <div class="code-line"><span class="ln">7</span><span class="kw">while</span> licznik &gt; <span class="num">0</span>:</div>
+                <div class="code-line" id="s16-while-b"><span class="ln">8</span>    <span class="fn">print</span>(licznik)</div>
+                <div class="code-line" id="s16-while-c"><span class="ln">9</span>    licznik = licznik - <span class="num">1</span></div>
+              </div>
+              <div class="code-console" id="s16-console">
+                <span class="console-label">WYNIK W KONSOLI:</span>
+                Krok numer 1, 2, 3 &nbsp;&nbsp;|&nbsp;&nbsp; 3, 2, 1
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 17 / 18 (BINARY STREAM + PLANE) ==================== -->
+      <section class="slide" data-index="16">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">09 &nbsp;|&nbsp; BŁĘDY I CIEKAWOSTKI</span>
+            <span class="slide-num-tag">17 / 18</span>
+          </div>
+          <h2 class="slide-title">Najczęstsze pomyłki i 2 ciekawostki</h2>
+          <p class="slide-subtitle">Czerwone napisy w konsoli to tylko podpowiedź, gdzie poprawić kod</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2-code">
+            <div class="navy-card accent-left-gold anim-left">
+              <div class="card-title">3 najczęstsze pomyłki</div>
+              <ul class="clean-list">
+                <li><strong>1. Błąd składni (SyntaxError):</strong> Zgubiony nawias, cudzysłów, wcięcie albo dwukropek na końcu linii.</li>
+                <li><strong>2. Literówka w nazwie:</strong> Inna wielkość litery albo błędna nazwa zmiennej.</li>
+                <li><strong>3. Dzielenie przez 0:</strong> Komputer zatrzyma program, tak jak na matematyce.</li>
+              </ul>
+              <div class="binary-ticker" id="s17-bits">01001100 00110101 01100010 00110001</div>
+              <div class="demo-actions-row">
+                <div class="antigrav-badge" id="s17-badge">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                  import antigravity
+                </div>
+              </div>
+            </div>
+            <div class="code-panel anim-right">
+              <div class="code-header">
+                <span class="code-filename">ciekawostki.py</span>
+                <span class="code-lang">Python 3</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line"><span class="cm"># 1. Dziwne dodawanie ułamków:</span></div>
+                <div class="code-line">&gt;&gt;&gt; <span class="num">0.1</span> + <span class="num">0.2</span></div>
+                <div class="code-line" id="s17-float"><span class="str">0.30000000000000004</span></div>
+                <div class="code-line"><span class="cm"># Bo komputer liczy w zerach i jedynkach!</span></div>
+                <div class="code-line"></div>
+                <div class="code-line"><span class="cm"># 2. Ukryty komiks w Pythonie:</span></div>
+                <div class="code-line" id="s17-anti">&gt;&gt;&gt; <span class="kw">import</span> antigravity</div>
+                <div class="code-line"><span class="cm"># Otwiera w przeglądarce zabawny komiks!</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+      <!-- ==================== SLAJD 18 / 18 (CHECKMARK SUMMARY) ==================== -->
+      <section class="slide" data-index="17">
+        <div class="top-bar"><span></span><span></span></div>
+        <header class="slide-header">
+          <div class="slide-meta-row">
+            <span class="section-tag">10 &nbsp;|&nbsp; ZAKOŃCZENIE</span>
+            <span class="slide-num-tag">18 / 18</span>
+          </div>
+          <h2 class="slide-title">Podsumowanie</h2>
+          <p class="slide-subtitle">Krótkie przypomnienie przed zadaniami od nauczyciela</p>
+        </header>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="dark-card accent-left-blue anim-left" style="justify-content: center;">
+              <div class="card-title">Składnia i polecenia</div>
+              <div style="font-family: var(--font-mono); font-size: calc(24 * var(--u) * var(--ts)); color: var(--text-body);">
+                <div class="summary-row"><span class="sum-check" id="s18-chk-0">✓</span><span><span style="color: var(--gold-soft);">print("Tekst")</span> — pokaż na ekranie</span></div>
+                <div class="summary-row"><span class="sum-check" id="s18-chk-1">✓</span><span><span style="color: var(--gold-soft);">x = int(input())</span> — wczytaj liczbę</span></div>
+                <div class="summary-row"><span class="sum-check" id="s18-chk-2">✓</span><span><span style="color: var(--gold-soft);">:  Tab  #</span> — zasady składni Pythona</span></div>
+              </div>
+            </div>
+            <div class="dark-card accent-left-gold anim-right" style="justify-content: center;">
+              <div class="card-title">Najważniejsze znaki</div>
+              <div style="font-family: var(--font-mono); font-size: calc(24 * var(--u) * var(--ts)); color: var(--text-body);">
+                <div class="summary-row"><span class="sum-check" id="s18-chk-3">✓</span><span><span style="color: var(--gold-soft);">+  -  *  /</span> — podstawowa matma</span></div>
+                <div class="summary-row"><span class="sum-check" id="s18-chk-4">✓</span><span><span style="color: var(--gold-soft);">//  %  **</span> — całk., reszta, potęga</span></div>
+                <div class="summary-row"><span class="sum-check" id="s18-chk-5">✓</span><span><span style="color: var(--gold-soft);">==  !=  &gt;  &lt;</span> — porównania</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="final-banner anim-item">
+            <div>
+              <h3>Dziękujemy za uwagę!</h3>
+              <p>Oddajemy głos nauczycielowi — czas na zadania przy komputerach!</p>
+            </div>
+            <div class="final-sign">
+              <strong>Marcel i Hubert</strong>
+              <span>Klasa 8 &nbsp;|&nbsp; Informatyka</span>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-footer">
+          <span>Podstawy Pythona &nbsp;|&nbsp; Informatyka, klasa 8</span>
+          <span class="authors">Marcel i Hubert</span>
+        </footer>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- FLOATING AUTO-HIDING HUD -->
+  <nav id="hud" aria-label="Sterowanie prezentacją">
+    <button id="btn-prev" class="hud-btn" type="button">← Wstecz</button>
+    <div class="hud-status">
+      <span id="hud-counter">01 / 18</span>
+      <span id="hud-transition">Start</span>
+    </div>
+    <button id="btn-next" class="hud-btn primary" type="button">Dalej →</button>
+    <div class="hud-divider"></div>
+    <button id="btn-map" class="hud-btn" type="button">Mapa (M)</button>
+    <button id="btn-pause" class="hud-btn" type="button">Pauza (P)</button>
+    <button id="btn-boost" class="hud-btn" type="button">Tekst + (B)</button>
+    <button id="btn-fs" class="hud-btn" type="button">Pełny ekran (F)</button>
+  </nav>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. SLIDE METADATA — 16 DISTINCT 3D CAMERA TRANSITIONS
+         ====================================================================== */
+      const slidesMeta = [
+        { title: 'Podstawy Pythona',      zone: 0, wire: 'cover', trans: 'focusPullMorph',     label: 'Focus Pull'     },
+        { title: 'Język programowania',   zone: 0, wire: 'stack', trans: 'cinematicZoomGlide', label: 'Zoom Glide'     },
+        { title: 'Czym jest Python?',     zone: 0, wire: 'grid',  trans: 'cubeTurn3D',         label: '3D Cube Turn'   },
+        { title: 'Jak zacząć pisać?',     zone: 1, wire: 'steps', trans: 'droneArcOrbit',      label: 'Drone Orbit'    },
+        { title: 'Edytor i Konsola',      zone: 1, wire: 'split', trans: 'swingGateReveal',    label: 'Gate Swing'     },
+        { title: 'Składnia Pythona (1)',  zone: 1, wire: 'code',  trans: 'craneVerticalDrop',  label: 'Crane Drop'     },
+        { title: 'Składnia: znaki/Tab',   zone: 2, wire: 'code',  trans: 'origamiFoldFlip',    label: 'Origami Flip'   },
+        { title: 'Polecenie print()',     zone: 2, wire: 'code',  trans: 'spiralHelixFly',     label: 'Spiral Helix'   },
+        { title: 'Zmienne – pudełka',     zone: 2, wire: 'code',  trans: 'hyperWarpTunnel',    label: 'Hyper Warp'     },
+        { title: 'Cztery typy danych',    zone: 3, wire: 'table', trans: 'horizonTiltRise',    label: 'Horizon Rise'   },
+        { title: 'Zagadka: "2" + "2"',    zone: 3, wire: 'split', trans: 'focusPullMorph',     label: 'Spotlight Pull' },
+        { title: 'Podstawowa matma',      zone: 3, wire: 'code',  trans: 'diagonalSwoop',      label: 'Diagonal Swoop' },
+        { title: 'Pizza: //, % i **',     zone: 4, wire: 'code',  trans: 'vortexZoomTwist',    label: 'Vortex Twist'   },
+        { title: 'Polecenie input()',     zone: 4, wire: 'code',  trans: 'architecturalPivot', label: 'Arch Pivot'     },
+        { title: 'Warunki if i else',     zone: 4, wire: 'code',  trans: 'curtainDepthSlide',  label: 'Depth Curtain'  },
+        { title: 'Pętle for i while',     zone: 5, wire: 'code',  trans: 'portalDepthPush',    label: 'Portal Push'    },
+        { title: 'Pomyłki i ciekawostki', zone: 5, wire: 'code',  trans: 'cubeTurn3D',         label: '3D Cube Turn'   },
+        { title: 'Podsumowanie',          zone: 5, wire: 'cover', trans: 'spiralHelixFly',     label: 'Helix Finale'   }
+      ];
+
+      const mapZonesMeta = [
+        { id: 0, title: 'Wprowadzenie',      gold: false },
+        { id: 1, title: 'Start i składnia',  gold: true  },
+        { id: 2, title: 'Pierwsze komendy',  gold: false },
+        { id: 3, title: 'Typy i matma',      gold: true  },
+        { id: 4, title: 'Pytania i logika',  gold: false },
+        { id: 5, title: 'Pętle i finał',     gold: true  }
+      ];
+
+      const slideEls = Array.from(document.querySelectorAll('.slide'));
+      const totalSlides = slideEls.length;
+      const stageCamera = document.getElementById('stage-camera');
+      const progressFill = document.getElementById('top-progress-fill');
+      const launchOverlay = document.getElementById('launch-overlay');
+
+      const btnStartFs = document.getElementById('btn-start-fs');
+      const btnStartWin = document.getElementById('btn-start-win');
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const btnMap = document.getElementById('btn-map');
+      const btnPause = document.getElementById('btn-pause');
+      const btnBoost = document.getElementById('btn-boost');
+      const btnFs = document.getElementById('btn-fs');
+      const fsToast = document.getElementById('fs-toast');
+      const hudCounter = document.getElementById('hud-counter');
+      const hudTransition = document.getElementById('hud-transition');
+
+      let currentIndex = 0;
+      let highestVisited = 0;
+      let isMapOpen = false;
+      let loopsPaused = false;
+      let animFrameId = null;
+      let presentationStarted = false;
+      let hudTimer = null;
+
+      let camVelX = 0, camVelY = 0, camVelZ = 0;
+
+      /* ======================================================================
+         2. CONTINUOUSLY DRIFTING 4K STARFIELD (ALWAYS MOVING SMOOTHLY ON ITS OWN)
+         No mouse-dependent jitter — calm, steady multi-layer diagonal drift!
+         ====================================================================== */
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d');
+      let cw = 0, ch = 0, dpr = 1;
+
+      const stars = [];
+      const STAR_COUNT = 165;
+      let shootingStar = null;
+      let nextShootTime = 0;
+
+      function initStars() {
+        stars.length = 0;
+        for (let i = 0; i < STAR_COUNT; i++) {
+          const depth = 0.25 + Math.random() * 0.75; // 3 natural parallax speeds
+          const roll = Math.random();
+          const rgb = roll < 0.56
+            ? '236, 242, 249'
+            : (roll < 0.82 ? '144, 188, 230' : '232, 210, 140');
+
+          stars.push({
+            x: Math.random(),
+            y: Math.random(),
+            depth,
+            size: 0.85 + depth * 1.35,
+            baseAlpha: 0.28 + depth * 0.52,
+            twinkleSpeed: 0.001 + Math.random() * 0.0022,
+            twinklePhase: Math.random() * Math.PI * 2,
+            // Steady, clearly visible autonomous drift (up-right with depth parallax)
+            driftX: (0.00018 + depth * 0.00028),
+            driftY: -(0.00010 + depth * 0.00016),
+            isCross: i < 20,
+            rgb
+          });
+        }
+        nextShootTime = performance.now() + 3800 + Math.random() * 4800;
+      }
+
+      function spawnShootingStar(now) {
+        const startX = (0.1 + Math.random() * 0.7) * cw;
+        const startY = (0.04 + Math.random() * 0.34) * ch;
+        const angle = 0.28 + Math.random() * 0.36;
+        const speed = 13 + Math.random() * 7;
+        shootingStar = {
+          x: startX,
+          y: startY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          len: 95 + Math.random() * 70,
+          life: 0,
+          maxLife: 44 + Math.floor(Math.random() * 20),
+          isGold: Math.random() < 0.48
+        };
+        nextShootTime = now + 6000 + Math.random() * 7500;
+      }
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+        cw = window.innerWidth;
+        ch = window.innerHeight;
+        canvas.width = Math.floor(cw * dpr);
+        canvas.height = Math.floor(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (isMapOpen) fitMapSquare();
+      }
+
+      let gridOffsetX = 0;
+      let gridOffsetY = 0;
+      let lastFrameTime = performance.now();
+
+      function renderCanvas(now) {
+        const dt = Math.min(2.2, (now - lastFrameTime) / 16.667);
+        lastFrameTime = now;
+
+        // Gentle continuous drift of the background grid too
+        gridOffsetX += (0.18 + camVelX * 15) * dt;
+        gridOffsetY += (-0.10 + camVelY * 15) * dt;
+
+        camVelX *= Math.pow(0.89, dt);
+        camVelY *= Math.pow(0.89, dt);
+        camVelZ *= Math.pow(0.89, dt);
+
+        const speedMag = Math.min(1.2, Math.hypot(camVelX, camVelY, camVelZ));
+        ctx.clearRect(0, 0, cw, ch);
+
+        const grad = ctx.createRadialGradient(cw * 0.5, ch * 0.42, 40, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.86);
+        grad.addColorStop(0, '#182434');
+        grad.addColorStop(1, '#0C1118');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, cw, ch);
+
+        const cell = 84;
+        const ox = ((gridOffsetX % cell) + cell) % cell;
+        const oy = ((gridOffsetY % cell) + cell) % cell;
+
+        ctx.strokeStyle = isMapOpen ? 'rgba(95, 149, 202, 0.055)' : 'rgba(95, 149, 202, 0.032)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = ox; x < cw; x += cell) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, ch);
+        }
+        for (let y = oy; y < ch; y += cell) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(cw, y);
+        }
+        ctx.stroke();
+
+        const halfW = cw * 0.5;
+        const halfH = ch * 0.5;
+
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          // Continuous autonomous motion + warp boost during 3D slide transitions
+          s.x = (s.x + (s.driftX + camVelX * 0.012 * s.depth) * dt + 1) % 1;
+          s.y = (s.y + (s.driftY + camVelY * 0.012 * s.depth) * dt + 1) % 1;
+
+          const px = s.x * cw;
+          const py = s.y * ch;
+          const twinkle = 0.68 + 0.32 * Math.sin(now * s.twinkleSpeed + s.twinklePhase);
+          const alpha = Math.min(0.96, s.baseAlpha * twinkle + speedMag * 0.16);
+
+          if (speedMag > 0.07) {
+            let dx = -camVelX * 64 * s.depth;
+            let dy = -camVelY * 64 * s.depth;
+            if (Math.abs(camVelZ) > 0.12) {
+              dx += ((px - halfW) / halfW) * camVelZ * 44 * s.depth;
+              dy += ((py - halfH) / halfH) * camVelZ * 44 * s.depth;
+            }
+            ctx.strokeStyle = `rgba(${s.rgb}, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1, s.size * 0.9);
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + dx, py + dy);
+            ctx.stroke();
+          } else if (s.isCross) {
+            const arm = 3.5 + s.depth * 3.0;
+            ctx.strokeStyle = `rgba(${s.rgb}, ${(alpha * 0.85).toFixed(3)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px - arm, py);
+            ctx.lineTo(px + arm, py);
+            ctx.moveTo(px, py - arm);
+            ctx.lineTo(px, py + arm);
+            ctx.stroke();
+
+            ctx.fillStyle = `rgba(${s.rgb}, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(px, py, s.size * 0.82, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = `rgba(${s.rgb}, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(px, py, s.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        if (!shootingStar && now > nextShootTime && speedMag < 0.1) {
+          spawnShootingStar(now);
+        }
+        if (shootingStar) {
+          shootingStar.x += shootingStar.vx * dt;
+          shootingStar.y += shootingStar.vy * dt;
+          shootingStar.life += dt;
+
+          const progress = Math.min(1, shootingStar.life / shootingStar.maxLife);
+          const fade = Math.sin(progress * Math.PI);
+          const mag = Math.hypot(shootingStar.vx, shootingStar.vy);
+          const tailX = shootingStar.x - (shootingStar.vx / mag) * shootingStar.len;
+          const tailY = shootingStar.y - (shootingStar.vy / mag) * shootingStar.len;
+
+          const rgb = shootingStar.isGold ? '232, 210, 140' : '165, 204, 240';
+          const trailGrad = ctx.createLinearGradient(shootingStar.x, shootingStar.y, tailX, tailY);
+          trailGrad.addColorStop(0, `rgba(${rgb}, ${(0.76 * fade).toFixed(3)})`);
+          trailGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+
+          ctx.strokeStyle = trailGrad;
+          ctx.lineWidth = 1.65;
+          ctx.beginPath();
+          ctx.moveTo(shootingStar.x, shootingStar.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(240, 244, 248, ${(0.88 * fade).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(shootingStar.x, shootingStar.y, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (shootingStar.life >= shootingStar.maxLife) {
+            shootingStar = null;
+          }
+        }
+
+        requestAnimationFrame(renderCanvas);
+      }
+
+      /* ======================================================================
+         3. INTERAKTYWNA KWADRATOWA MAPA Z KABELKAMI (PAN / ZOOM / WASD)
+         1460 x 1460 square board, 18 tiles in winding 4x5 snake connected by
+         circuit-style cables with connector pins & animated data pulses!
+         ====================================================================== */
+      const mapViewport = document.getElementById('map-viewport');
+      const mapWorld = document.getElementById('map-world');
+      const mapCablesSvg = document.getElementById('map-cables-svg');
+      const mapNodesLayer = document.getElementById('map-nodes-layer');
+      const mapZoomReadout = document.getElementById('map-zoom-readout');
+      const btnMapZoomIn = document.getElementById('map-zoom-in');
+      const btnMapZoomOut = document.getElementById('map-zoom-out');
+      const btnMapFit = document.getElementById('map-fit-btn');
+      const btnMapFocus = document.getElementById('map-focus-btn');
+
+      const MAP_SIZE = 1460;
+      const NODE_W = 268;
+      const NODE_H = 196;
+      const mapNodeEls = [];
+      const mapNodeCoords = [];
+      const mapCableWires = [];
+      const mapCablePins = [];
+
+      // Camera state for exploring the square map
+      const mapCam = {
+        x: 0, y: 0, scale: 0.65,
+        tx: 0, ty: 0, tScale: 0.65,
+        dragging: false,
+        startX: 0, startY: 0,
+        origX: 0, origY: 0,
+        movedPx: 0
+      };
+      const heldMapKeys = new Set();
+
+      // Winding 4x5 snake layout inside 1460x1460 square (symmetric margins)
+      function getSquareNodePos(idx) {
+        const colSlots = [96, 434, 772, 1110];
+        const rowSlots = [96, 364, 632, 900, 1168];
+        if (idx < 16) {
+          const row = Math.floor(idx / 4);
+          const colInRow = idx % 4;
+          const col = row % 2 === 0 ? colInRow : 3 - colInRow;
+          return { x: colSlots[col], y: rowSlots[row], row, col };
+        }
+        // Final row centered neatly inside the square (16 -> col 1, 17 -> col 2)
+        const finalCol = idx === 16 ? 1 : 2;
+        return { x: colSlots[finalCol], y: rowSlots[4], row: 4, col: finalCol };
+      }
+
+      function getWireframeHTML(type) {
+        if (type === 'code') {
+          return `<div class="mw-col"><div class="mw-bar"></div><div class="mw-bar short"></div><div class="mw-bar"></div></div>
+                  <div class="mw-col mw-code"><div class="mw-bar blue"></div><div class="mw-bar short"></div><div class="mw-bar"></div></div>`;
+        }
+        if (type === 'steps') {
+          return `<div class="mw-col"><div class="mw-bar short"></div></div>
+                  <div class="mw-col"><div class="mw-bar blue"></div></div>
+                  <div class="mw-col"><div class="mw-bar short"></div></div>`;
+        }
+        if (type === 'table') {
+          return `<div class="mw-col"><div class="mw-bar short"></div><div class="mw-bar"></div><div class="mw-bar blue"></div><div class="mw-bar"></div></div>`;
+        }
+        if (type === 'stack') {
+          return `<div class="mw-col"><div class="mw-bar blue"></div><div class="mw-bar short"></div><div class="mw-bar blue"></div></div>`;
+        }
+        if (type === 'grid') {
+          return `<div class="mw-col"><div class="mw-bar"></div><div class="mw-bar short"></div></div>
+                  <div class="mw-col"><div class="mw-bar blue"></div><div class="mw-bar blue"></div></div>`;
+        }
+        return `<div class="mw-col"><div class="mw-bar short"></div><div class="mw-bar"></div></div>
+                <div class="mw-col"><div class="mw-bar blue"></div><div class="mw-bar"></div></div>`;
+      }
+
+      function makeSvgEl(tag, attrs) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.keys(attrs).forEach((k) => el.setAttribute(k, String(attrs[k])));
+        return el;
+      }
+
+      function buildMap() {
+        mapNodesLayer.innerHTML = '';
+        mapCablesSvg.innerHTML = '';
+        mapNodeEls.length = 0;
+        mapNodeCoords.length = 0;
+        mapCableWires.length = 0;
+        mapCablePins.length = 0;
+
+        // 1. Create all 18 slide tiles on the square board
+        slidesMeta.forEach((meta, idx) => {
+          const pos = getSquareNodePos(idx);
+          const zoneInfo = mapZonesMeta[meta.zone];
+          mapNodeCoords[idx] = pos;
+
+          const node = document.createElement('button');
+          node.type = 'button';
+          node.className = `map-node${zoneInfo.gold ? ' zone-gold' : ''}`;
+          node.style.left = `${pos.x}px`;
+          node.style.top = `${pos.y}px`;
+          node.dataset.index = String(idx);
+          node.innerHTML = `
+            <div class="map-node-top">
+              <span>${String(idx + 1).padStart(2, '0')}</span>
+              <span class="map-node-zone">${zoneInfo.title}</span>
+            </div>
+            <div class="map-wire">${getWireframeHTML(meta.wire)}</div>
+            <div>
+              <div class="map-node-title">${meta.title}</div>
+              <div class="map-node-trans">${meta.label}</div>
+            </div>
+          `;
+          node.addEventListener('click', (e) => {
+            if (mapCam.movedPx > 7) {
+              e.preventDefault();
+              return;
+            }
+            closeMap();
+            if (idx !== currentIndex) {
+              setTimeout(() => goToSlide(idx), 100);
+            }
+          });
+          mapNodesLayer.appendChild(node);
+          mapNodeEls[idx] = node;
+        });
+
+        // 2. Connect consecutive tiles with crisp circuit-board cables & connector pins
+        for (let i = 0; i < totalSlides - 1; i++) {
+          const a = mapNodeCoords[i];
+          const b = mapNodeCoords[i + 1];
+          let sx, sy, ex, ey, d;
+
+          if (a.row === b.row) {
+            // Horizontal cable between neighbors on the same row
+            const goingRight = b.x > a.x;
+            sx = goingRight ? a.x + NODE_W : a.x;
+            sy = a.y + NODE_H * 0.5;
+            ex = goingRight ? b.x : b.x + NODE_W;
+            ey = b.y + NODE_H * 0.5;
+            d = `M ${sx} ${sy} L ${ex} ${ey}`;
+          } else {
+            // Vertical / stepped orthogonal cable connecting end of row to next row
+            sx = a.x + NODE_W * 0.5;
+            sy = a.y + NODE_H;
+            ex = b.x + NODE_W * 0.5;
+            ey = b.y;
+            if (Math.abs(sx - ex) < 4) {
+              d = `M ${sx} ${sy} L ${ex} ${ey}`;
+            } else {
+              const midY = (sy + ey) * 0.5;
+              d = `M ${sx} ${sy} L ${sx} ${midY} L ${ex} ${midY} L ${ex} ${ey}`;
+            }
+          }
+
+          const casing = makeSvgEl('path', { d, class: 'cable-casing' });
+          const wire = makeSvgEl('path', { d, class: 'cable-wire' });
+          const signal = makeSvgEl('path', { d, class: 'cable-signal' });
+          signal.style.animationDelay = `${(i * 0.19).toFixed(2)}s`;
+
+          const pinStart = makeSvgEl('circle', { cx: sx, cy: sy, r: 5.5, class: 'cable-pin' });
+          const pinEnd = makeSvgEl('circle', { cx: ex, cy: ey, r: 5.5, class: 'cable-pin' });
+
+          mapCablesSvg.appendChild(casing);
+          mapCablesSvg.appendChild(wire);
+          mapCablesSvg.appendChild(signal);
+          mapCablesSvg.appendChild(pinStart);
+          mapCablesSvg.appendChild(pinEnd);
+
+          mapCableWires.push(wire);
+          mapCablePins.push([pinStart, pinEnd]);
+        }
+      }
+
+      function applyMapTransform() {
+        mapWorld.style.transform = `translate3d(${mapCam.x.toFixed(1)}px, ${mapCam.y.toFixed(1)}px, 0) scale(${mapCam.scale.toFixed(4)})`;
+        mapZoomReadout.textContent = `${Math.round(mapCam.scale * 100)}%`;
+      }
+
+      function clampMapTarget() {
+        const rect = mapViewport.getBoundingClientRect();
+        mapCam.tScale = Math.max(0.36, Math.min(1.45, mapCam.tScale));
+        const boardW = MAP_SIZE * mapCam.tScale;
+        const boardH = MAP_SIZE * mapCam.tScale;
+        const margin = 110;
+
+        if (boardW <= rect.width - 40) {
+          mapCam.tx = (rect.width - boardW) * 0.5;
+        } else {
+          mapCam.tx = Math.min(margin, Math.max(rect.width - boardW - margin, mapCam.tx));
+        }
+
+        if (boardH <= rect.height - 40) {
+          mapCam.ty = (rect.height - boardH) * 0.5;
+        } else {
+          mapCam.ty = Math.min(margin, Math.max(rect.height - boardH - margin, mapCam.ty));
+        }
+      }
+
+      function fitMapSquare(instant = false) {
+        const rect = mapViewport.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const pad = 34;
+        const fitScale = Math.min((rect.width - pad * 2) / MAP_SIZE, (rect.height - pad * 2) / MAP_SIZE);
+        mapCam.tScale = Math.max(0.36, Math.min(1.05, fitScale));
+        mapCam.tx = (rect.width - MAP_SIZE * mapCam.tScale) * 0.5;
+        mapCam.ty = (rect.height - MAP_SIZE * mapCam.tScale) * 0.5;
+        if (instant) {
+          mapCam.scale = mapCam.tScale;
+          mapCam.x = mapCam.tx;
+          mapCam.y = mapCam.ty;
+          applyMapTransform();
+        }
+      }
+
+      function focusMapOnSlide(idx, zoomLevel = 0.92) {
+        const rect = mapViewport.getBoundingClientRect();
+        const pos = mapNodeCoords[idx];
+        if (!rect.width || !pos) return;
+        mapCam.tScale = zoomLevel;
+        mapCam.tx = rect.width * 0.5 - (pos.x + NODE_W * 0.5) * mapCam.tScale;
+        mapCam.ty = rect.height * 0.5 - (pos.y + NODE_H * 0.5) * mapCam.tScale;
+        clampMapTarget();
+      }
+
+      function zoomMapAt(factor, clientX, clientY) {
+        const rect = mapViewport.getBoundingClientRect();
+        const cx = clientX !== undefined ? clientX - rect.left : rect.width * 0.5;
+        const cy = clientY !== undefined ? clientY - rect.top : rect.height * 0.5;
+        const oldScale = mapCam.tScale;
+        const newScale = Math.max(0.36, Math.min(1.45, oldScale * factor));
+        const worldX = (cx - mapCam.tx) / oldScale;
+        const worldY = (cy - mapCam.ty) / oldScale;
+        mapCam.tScale = newScale;
+        mapCam.tx = cx - worldX * newScale;
+        mapCam.ty = cy - worldY * newScale;
+        clampMapTarget();
+      }
+
+      function tickMapCamera() {
+        if (isMapOpen) {
+          const panSpeed = 16;
+          let movedKey = false;
+          if (heldMapKeys.has('ArrowLeft')  || heldMapKeys.has('a') || heldMapKeys.has('A')) { mapCam.tx += panSpeed; movedKey = true; }
+          if (heldMapKeys.has('ArrowRight') || heldMapKeys.has('d') || heldMapKeys.has('D')) { mapCam.tx -= panSpeed; movedKey = true; }
+          if (heldMapKeys.has('ArrowUp')    || heldMapKeys.has('w') || heldMapKeys.has('W')) { mapCam.ty += panSpeed; movedKey = true; }
+          if (heldMapKeys.has('ArrowDown')  || heldMapKeys.has('s') || heldMapKeys.has('S')) { mapCam.ty -= panSpeed; movedKey = true; }
+          if (movedKey) clampMapTarget();
+
+          mapCam.x += (mapCam.tx - mapCam.x) * 0.18;
+          mapCam.y += (mapCam.ty - mapCam.y) * 0.18;
+          mapCam.scale += (mapCam.tScale - mapCam.scale) * 0.18;
+          applyMapTransform();
+        }
+        requestAnimationFrame(tickMapCamera);
+      }
+
+      mapViewport.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.map-controls')) return;
+        mapCam.dragging = true;
+        mapCam.movedPx = 0;
+        mapCam.startX = e.clientX;
+        mapCam.startY = e.clientY;
+        mapCam.origX = mapCam.tx;
+        mapCam.origY = mapCam.ty;
+        mapViewport.classList.add('is-dragging');
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!mapCam.dragging) return;
+        const dx = e.clientX - mapCam.startX;
+        const dy = e.clientY - mapCam.startY;
+        mapCam.movedPx = Math.hypot(dx, dy);
+        mapCam.tx = mapCam.origX + dx;
+        mapCam.ty = mapCam.origY + dy;
+        clampMapTarget();
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!mapCam.dragging) return;
+        mapCam.dragging = false;
+        mapViewport.classList.remove('is-dragging');
+      });
+
+      mapViewport.addEventListener('wheel', (e) => {
+        if (!isMapOpen) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        zoomMapAt(factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      btnMapZoomIn.addEventListener('click', () => zoomMapAt(1.22));
+      btnMapZoomOut.addEventListener('click', () => zoomMapAt(0.82));
+      btnMapFit.addEventListener('click', () => fitMapSquare(false));
+      btnMapFocus.addEventListener('click', () => focusMapOnSlide(currentIndex, 0.96));
+
+      function updateMapNodes() {
+        mapNodeEls.forEach((node, idx) => {
+          node.classList.toggle('is-current', idx === currentIndex);
+          node.classList.toggle('is-visited', idx <= highestVisited && idx !== currentIndex);
+        });
+        mapCableWires.forEach((wire, i) => {
+          const isActiveSeg = i === currentIndex - 1 || i === currentIndex;
+          const isVisited = i < highestVisited;
+          wire.classList.toggle('is-active-seg', isActiveSeg);
+          wire.classList.toggle('is-visited', isVisited && !isActiveSeg);
+          const [p1, p2] = mapCablePins[i];
+          p1.classList.toggle('is-gold', isActiveSeg);
+          p2.classList.toggle('is-gold', isActiveSeg);
+        });
+      }
+
+      function openMap() {
+        if (isMapOpen) return;
+        isMapOpen = true;
+        camVelZ = -0.6;
+        document.body.classList.add('map-open');
+        btnMap.classList.add('active');
+        updateMapNodes();
+        requestAnimationFrame(() => fitMapSquare(true));
+      }
+
+      function closeMap() {
+        if (!isMapOpen) return;
+        isMapOpen = false;
+        heldMapKeys.clear();
+        camVelZ = 0.6;
+        document.body.classList.remove('map-open');
+        btnMap.classList.remove('active');
+        wakeHUD();
+      }
+
+      function toggleMap() {
+        if (isMapOpen) closeMap();
+        else openMap();
+      }
+
+      /* ======================================================================
+         4. 16 RICH 3D CAMERA TRANSITIONS (1:1 SHARP RESTING STATE)
+         ====================================================================== */
+      function easeInOutQuart(t) {
+        return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+      }
+
+      function easeOutExpo(t) {
+        return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      }
+
+      function resetSlideStates() {
+        stageCamera.style.transform = 'none';
+        slideEls.forEach((el, idx) => {
+          el.style.transform = 'none';
+          el.style.transformOrigin = '50% 50%';
+          el.style.opacity = '';
+          el.style.filter = 'none';
+          el.classList.toggle('is-active', idx === currentIndex);
+          el.classList.toggle('is-visible', idx === currentIndex);
+        });
+      }
+
+      function goToSlide(targetIndex) {
+        if (targetIndex < 0 || targetIndex >= totalSlides) return;
+        if (isMapOpen) closeMap();
+        if (targetIndex === currentIndex) return;
+
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+
+        stopCurrentSlideLoop();
+
+        const fromIndex = currentIndex;
+        const dir = targetIndex >= fromIndex ? 1 : -1;
+        currentIndex = targetIndex;
+        if (currentIndex > highestVisited) highestVisited = currentIndex;
+        updateHUD();
+        updateMapNodes();
+
+        const fromEl = slideEls[fromIndex];
+        const toEl = slideEls[targetIndex];
+        const transType = slidesMeta[targetIndex].trans;
+
+        slideEls.forEach((el, idx) => {
+          el.classList.remove('is-active', 'is-visible');
+          el.style.transformOrigin = '50% 50%';
+          if (idx !== fromIndex && idx !== targetIndex) {
+            el.style.transform = 'none';
+            el.style.opacity = '';
+            el.style.filter = 'none';
+          }
+        });
+
+        fromEl.classList.add('is-visible');
+        toEl.classList.add('is-visible');
+        stageCamera.style.transform = 'none';
+
+        const duration = 880;
+        const startTime = performance.now();
+
+        function step(now) {
+          const rawT = Math.min(1, (now - startTime) / duration);
+          const t = easeInOutQuart(rawT);
+          const invT = 1 - t;
+          const arc = Math.sin(rawT * Math.PI);
+          const eT = easeOutExpo(rawT);
+
+          if (transType === 'cinematicZoomGlide') {
+            camVelX = -0.88 * dir * arc;
+            const zPull = -arc * 440;
+            fromEl.style.transform = `translate3d(${-t * 106 * dir}%, 0, ${zPull}px) rotateY(${arc * 12 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.15));
+            toEl.style.transform = `translate3d(${invT * 106 * dir}%, 0, ${zPull}px) rotateY(${-arc * 12 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.2));
+
+          } else if (transType === 'cubeTurn3D') {
+            camVelX = -1.05 * dir * arc;
+            fromEl.style.transformOrigin = dir > 0 ? '100% 50%' : '0% 50%';
+            toEl.style.transformOrigin = dir > 0 ? '0% 50%' : '100% 50%';
+            fromEl.style.transform = `translate3d(${-t * 100 * dir}%, 0, ${-arc * 220}px) rotateY(${-t * 82 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.25));
+            toEl.style.transform = `translate3d(${invT * 100 * dir}%, 0, ${-arc * 220}px) rotateY(${invT * 82 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.25));
+
+          } else if (transType === 'droneArcOrbit') {
+            camVelX = -0.98 * dir * arc;
+            camVelZ = 0.48 * arc;
+            fromEl.style.transform = `translate3d(${-t * 92 * dir}%, ${-arc * 10}%, ${-arc * 540}px) rotateY(${t * 46 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.25));
+            toEl.style.transform = `translate3d(${invT * 92 * dir}%, ${arc * 10}%, ${-arc * 540}px) rotateY(${-invT * 46 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.25));
+
+          } else if (transType === 'swingGateReveal') {
+            camVelX = -0.78 * dir * arc;
+            fromEl.style.transformOrigin = dir > 0 ? '0% 50%' : '100% 50%';
+            toEl.style.transformOrigin = dir > 0 ? '100% 50%' : '0% 50%';
+            fromEl.style.transform = `rotateY(${t * 76 * dir}deg) translateZ(${-t * 280}px)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.35));
+            toEl.style.transform = `rotateY(${-invT * 76 * dir}deg) translateZ(${-invT * 280}px)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.35));
+
+          } else if (transType === 'craneVerticalDrop') {
+            camVelY = -0.9 * dir * arc;
+            fromEl.style.transform = `translate3d(0, ${-t * 102 * dir}%, ${-arc * 340}px) rotateX(${arc * 18 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.2));
+            toEl.style.transform = `translate3d(0, ${invT * 102 * dir}%, ${-arc * 340}px) rotateX(${-arc * 18 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.2));
+
+          } else if (transType === 'origamiFoldFlip') {
+            camVelY = 0.72 * dir * arc;
+            fromEl.style.transform = `translateZ(${-arc * 380}px) rotateX(${t * 88 * dir}deg) scale(${1 - arc * 0.12})`;
+            fromEl.style.opacity = String(t < 0.5 ? 1 - t * 2 : 0);
+            toEl.style.transform = `translateZ(${-arc * 380}px) rotateX(${-invT * 88 * dir}deg) scale(${1 - arc * 0.12})`;
+            toEl.style.opacity = String(t > 0.5 ? (t - 0.5) * 2 : 0);
+
+          } else if (transType === 'spiralHelixFly') {
+            camVelZ = 0.92 * arc;
+            camVelX = -0.65 * dir * arc;
+            fromEl.style.transform = `translate3d(${-t * 50 * dir}%, ${-arc * 14}%, ${t * 520}px) rotateZ(${t * 14 * dir}deg) scale(${1 + t * 0.08})`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.45));
+            toEl.style.transform = `translate3d(${invT * 50 * dir}%, ${arc * 14}%, ${-invT * 880}px) rotateZ(${-invT * 14 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.35));
+
+          } else if (transType === 'hyperWarpTunnel') {
+            camVelZ = 1.35 * arc;
+            fromEl.style.transform = `translate3d(0, 0, ${t * 820 * dir}px) scale(${1 + t * 0.14})`;
+            fromEl.style.filter = `blur(${(t * 4).toFixed(1)}px)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.55));
+            toEl.style.transform = `translate3d(0, 0, ${-invT * 1150 * dir}px) scale(${0.86 + eT * 0.14})`;
+            toEl.style.filter = `blur(${((1 - eT) * 4).toFixed(1)}px)`;
+            toEl.style.opacity = String(Math.min(1, rawT * 1.45));
+
+          } else if (transType === 'horizonTiltRise') {
+            camVelY = -0.78 * dir * arc;
+            fromEl.style.transform = `translate3d(0, ${-t * 72 * dir}%, ${-t * 420}px) rotateX(${t * 36 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.3));
+            toEl.style.transform = `translate3d(0, ${invT * 72 * dir}%, ${-invT * 420}px) rotateX(${-invT * 36 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.3));
+
+          } else if (transType === 'diagonalSwoop') {
+            camVelX = -0.82 * dir * arc;
+            camVelY = -0.56 * dir * arc;
+            fromEl.style.transform = `translate3d(${-t * 88 * dir}%, ${-t * 52 * dir}%, ${-arc * 360}px) rotateZ(${arc * 6 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.2));
+            toEl.style.transform = `translate3d(${invT * 88 * dir}%, ${invT * 52 * dir}%, ${-arc * 360}px) rotateZ(${-arc * 6 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.2));
+
+          } else if (transType === 'vortexZoomTwist') {
+            camVelZ = 0.85 * arc;
+            camVelX = 0.55 * dir * arc;
+            fromEl.style.transform = `translate3d(0, 0, ${-t * 580}px) rotateY(${t * 38 * dir}deg) rotateZ(${-arc * 8 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.35));
+            toEl.style.transform = `translate3d(0, 0, ${invT * 480}px) rotateY(${-invT * 38 * dir}deg) rotateZ(${arc * 8 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.35));
+
+          } else if (transType === 'architecturalPivot') {
+            camVelX = -0.78 * dir * arc;
+            fromEl.style.transform = `translate3d(${-t * 68 * dir}%, 0, ${-t * 380}px) rotateY(${-t * 54 * dir}deg)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.3));
+            toEl.style.transform = `translate3d(${invT * 68 * dir}%, 0, ${-invT * 380}px) rotateY(${invT * 54 * dir}deg)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.3));
+
+          } else if (transType === 'curtainDepthSlide') {
+            camVelX = -0.7 * dir * arc;
+            fromEl.style.transform = `translate3d(${-t * 40 * dir}%, 0, ${-t * 380}px) scale(${1 - t * 0.1})`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.35));
+            toEl.style.transform = `translate3d(${(1 - eT) * 102 * dir}%, 0, 0)`;
+            toEl.style.opacity = String(Math.min(1, rawT * 1.6));
+
+          } else if (transType === 'portalDepthPush') {
+            camVelZ = 1.05 * arc;
+            fromEl.style.transform = `translate3d(0, 0, ${t * 680 * dir}px) scale(${1 + t * 0.08})`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.4));
+            toEl.style.transform = `translate3d(0, 0, ${-invT * 950 * dir}px)`;
+            toEl.style.opacity = String(Math.min(1, t * 1.3));
+
+          } else {
+            // focusPullMorph
+            fromEl.style.transform = `scale(${1 - t * 0.08})`;
+            fromEl.style.filter = `blur(${(t * 5).toFixed(1)}px)`;
+            fromEl.style.opacity = String(Math.max(0, 1 - t * 1.4));
+            toEl.style.transform = `scale(${0.92 + eT * 0.08})`;
+            toEl.style.filter = `blur(${((1 - eT) * 5).toFixed(1)}px)`;
+            toEl.style.opacity = String(Math.min(1, rawT * 1.5));
+          }
+
+          if (rawT < 1) {
+            animFrameId = requestAnimationFrame(step);
+          } else {
+            animFrameId = null;
+            resetSlideStates();
+            startSlideLoop(currentIndex);
+          }
+        }
+
+        animFrameId = requestAnimationFrame(step);
+      }
+
+      window.addEventListener('mousemove', () => {
+        wakeHUD();
+      }, { passive: true });
+
+      /* ======================================================================
+         5. 18 GENUINELY DIFFERENT, EDUCATIONAL LOOPING ANIMATIONS
+         ====================================================================== */
+      const activeTimers = [];
+
+      function scheduleTimeout(fn, ms) {
+        const id = setTimeout(fn, ms);
+        activeTimers.push({ type: 'timeout', id });
+        return id;
+      }
+
+      function scheduleInterval(fn, ms) {
+        const id = setInterval(fn, ms);
+        activeTimers.push({ type: 'interval', id });
+        return id;
+      }
+
+      function stopCurrentSlideLoop() {
+        while (activeTimers.length) {
+          const t = activeTimers.pop();
+          if (t.type === 'timeout') clearTimeout(t.id);
+          else clearInterval(t.id);
+        }
+      }
+
+      // Build 10-slice SVG pizza for Slide 13
+      const pizzaSvg = document.getElementById('s13-pizza-svg');
+      const pizzaSlices = [];
+      function buildPizzaSvg() {
+        const cx = 100, cy = 100, r = 82;
+        for (let i = 0; i < 10; i++) {
+          const a1 = (i * 36 - 90) * Math.PI / 180;
+          const a2 = ((i + 1) * 36 - 90) * Math.PI / 180;
+          const x1 = cx + r * Math.cos(a1);
+          const y1 = cy + r * Math.sin(a1);
+          const x2 = cx + r * Math.cos(a2);
+          const y2 = cy + r * Math.sin(a2);
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`);
+          path.setAttribute('class', 'pizza-slice');
+          path.setAttribute('fill', i === 9 ? '#5F95CA' : '#D4B45A');
+          path.setAttribute('fill-opacity', i === 9 ? '0.92' : '0.82');
+          path.setAttribute('stroke', '#11161D');
+          path.setAttribute('stroke-width', '2.5');
+          pizzaSvg.appendChild(path);
+          pizzaSlices.push(path);
+        }
+      }
+      buildPizzaSvg();
+
+      // Interactive manual overrides (Slide 10 rows, Slide 11 riddle, Slide 15 grades)
+      const s10Rows = Array.from(document.querySelectorAll('#s10-table tbody tr'));
+      const s10Samples = [
+        { val: '14',       type: 'int (liczba całkowita)' },
+        { val: '3.14',     type: 'float (ułamek z kropką)' },
+        { val: '"Python"', type: 'str (zwykły tekst)' },
+        { val: 'True',     type: 'bool (prawda / fałsz)' }
+      ];
+
+      function showSlide10Type(idx) {
+        s10Rows.forEach((r, i) => r.classList.toggle('is-spot', i === idx));
+        document.getElementById('s10-det-val').textContent = s10Samples[idx].val;
+        document.getElementById('s10-det-type').textContent = s10Samples[idx].type;
+      }
+
+      s10Rows.forEach((row, idx) => {
+        row.addEventListener('click', () => showSlide10Type(idx));
+      });
+
+      const riddleTrigger = document.getElementById('riddle-trigger');
+      function toggleRiddle() {
+        if (riddleTrigger) riddleTrigger.classList.toggle('is-revealed');
+      }
+      if (riddleTrigger) {
+        riddleTrigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleRiddle();
+        });
+      }
+
+      const gradesList = [5, 4, 6, 2];
+      const gradeButtons = Array.from(document.querySelectorAll('#s15-grades button'));
+      function setSlide15Grade(grade) {
+        gradeButtons.forEach((b) => {
+          const isMatch = Number(b.dataset.grade) === grade;
+          b.classList.toggle('is-active-choice', isMatch);
+          b.classList.toggle('secondary', !isMatch);
+        });
+        document.getElementById('s15-code-grade').textContent = String(grade);
+        document.getElementById('s15-gate-txt').textContent = `${grade} >= 5?`;
+        const isPass = grade >= 5;
+        document.getElementById('s15-if-head').classList.toggle('hl-ok', isPass);
+        document.getElementById('s15-if-body').classList.toggle('hl-ok', isPass);
+        document.getElementById('s15-else-head').classList.toggle('hl-gold', !isPass);
+        document.getElementById('s15-else-body').classList.toggle('hl-gold', !isPass);
+        document.getElementById('s15-path-tak').classList.toggle('is-tak', isPass);
+        document.getElementById('s15-path-nie').classList.toggle('is-nie', !isPass);
+        document.getElementById('s15-console').innerHTML =
+          `<span class="console-label">DLA OCENA = ${grade}:</span>${isPass ? 'Super wynik!' : 'Jeszcze poćwicz!'}`;
+      }
+      gradeButtons.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setSlide15Grade(Number(btn.dataset.grade));
+        });
+      });
+
+      function typeText(el, fullText, charMs, onDone) {
+        let i = 0;
+        el.textContent = '';
+        function nextChar() {
+          i++;
+          el.textContent = fullText.slice(0, i);
+          if (i < fullText.length) {
+            scheduleTimeout(nextChar, charMs);
+          } else if (onDone) {
+            onDone();
+          }
+        }
+        nextChar();
+      }
+
+      function startSlideLoop(idx) {
+        stopCurrentSlideLoop();
+        if (loopsPaused || !presentationStarted) return;
+
+        // SLIDE 01: Live terminal prompt typing different beginner commands
+        if (idx === 0) {
+          const el = document.getElementById('s1-typed');
+          const cmds = [
+            '>>> python lekcja.py',
+            '>>> print("Cześć, klasa 8!")',
+            '>>> wynik = 2 + 2 * 2'
+          ];
+          let k = 0;
+          function runNext() {
+            typeText(el, cmds[k], 65, () => {
+              k = (k + 1) % cmds.length;
+              scheduleTimeout(runNext, 1800);
+            });
+          }
+          scheduleTimeout(runNext, 450);
+        }
+
+        // SLIDE 02: Vertical Progress Rail filling 1 -> 2 -> 3 sequentially
+        else if (idx === 1) {
+          const nodes = [0, 1, 2].map((i) => document.getElementById(`s2-node-${i}`));
+          const fill = document.getElementById('s2-rail-fill');
+          const stat = document.getElementById('s2-status');
+          const heights = ['0%', '36%', '72%'];
+          const labels = ['Krok 1 / 3 — komputer czeka', 'Krok 2 / 3 — czyta instrukcję', 'Krok 3 / 3 — wykonuje polecenia'];
+          let k = 0;
+          function tick() {
+            nodes.forEach((n, i) => {
+              n.classList.toggle('is-done', i < k);
+              n.classList.toggle('is-now', i === k);
+            });
+            fill.style.height = heights[k];
+            stat.textContent = labels[k];
+            k = (k + 1) % 3;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1750);
+          }, 350);
+        }
+
+        // SLIDE 03: Pure SVG micro-animations (equalizer, AI nodes, rotating 3D cube, orbiting planet)
+        // Already running smoothly via CSS keyframes!
+
+        // SLIDE 04: Bottom progress bar tracks file lifecycle 01 -> 02 -> 03
+        else if (idx === 3) {
+          const rail = document.getElementById('s4-rail');
+          const tag = document.getElementById('s4-stage-tag');
+          const stages = [
+            { w: '33%', txt: '1/3: Otwieram plik lekcja.py' },
+            { w: '66%', txt: '2/3: Zapisuję kolejne linijki kodu' },
+            { w: '100%', txt: '3/3: F5 — program uruchomiony!' }
+          ];
+          let k = 0;
+          function tick() {
+            rail.style.width = stages[k].w;
+            tag.textContent = stages[k].txt;
+            k = (k + 1) % stages.length;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1650);
+          }, 350);
+        }
+
+        // SLIDE 05: Live Typing in Editor -> F5 Flash -> Packet Flight -> Console Output
+        else if (idx === 4) {
+          const typedEl = document.getElementById('s5-typed');
+          const pulse = document.getElementById('s5-pulse');
+          const badge = document.getElementById('s5-badge');
+          const out = document.getElementById('s5-console');
+
+          function runCycle() {
+            out.classList.remove('has-output');
+            out.textContent = '>>> Oczekiwanie...';
+            typeText(typedEl, 'print("Cześć, klasa 8!")', 55, () => {
+              scheduleTimeout(() => {
+                badge.classList.add('is-firing-badge');
+                pulse.classList.remove('is-firing');
+                void pulse.offsetWidth;
+                pulse.classList.add('is-firing');
+                out.textContent = '>>> Uruchamianie...';
+              }, 350);
+
+              scheduleTimeout(() => {
+                badge.classList.remove('is-firing-badge');
+                out.classList.add('has-output');
+                out.textContent = '>>> Cześć, klasa 8!';
+              }, 1080);
+
+              scheduleTimeout(runCycle, 2900);
+            });
+          }
+          scheduleTimeout(runCycle, 400);
+        }
+
+        // SLIDE 06: Smooth Vertical Scanner Beam sweeping top-to-bottom over code lines
+        else if (idx === 5) {
+          const beam = document.getElementById('s6-beam');
+          const lines = [0, 1, 2, 3].map((i) => document.getElementById(`s6-l${i}`));
+          const tags = [0, 1, 2, 3].map((i) => document.getElementById(`s6-t${i}`));
+          const con = document.getElementById('s6-console');
+          const steps = [
+            { skip: true,  out: '(linia 1 ze znakiem # — komputer idzie dalej)' },
+            { skip: false, out: 'Krok pierwszy!' },
+            { skip: true,  out: 'Krok pierwszy!   (linia 4 pominięta)' },
+            { skip: false, out: 'Krok pierwszy!   |   Krok drugi!' }
+          ];
+          let k = 0;
+          function tick() {
+            const lineEl = lines[k];
+            const topPx = lineEl.offsetTop;
+            beam.style.top = `${topPx}px`;
+            beam.style.height = `${lineEl.offsetHeight}px`;
+            beam.style.opacity = '1';
+            beam.classList.toggle('is-skip', steps[k].skip);
+            tags.forEach((t, i) => t.classList.toggle('is-shown', i === k));
+            con.innerHTML = `<span class="console-label">SKANOWANIE KODU Z GÓRY NA DÓŁ:</span>${steps[k].out}`;
+            k = (k + 1) % 4;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1450);
+          }, 420);
+        }
+
+        // SLIDE 07: Syntax Inspector (Green Check -> Red Shake -> 4-space Tab Ruler)
+        else if (idx === 6) {
+          const codeBox = document.getElementById('s7-code');
+          const okL = document.getElementById('s7-ok');
+          const errL = document.getElementById('s7-err');
+          const indL = document.getElementById('s7-ind');
+          const bOk = document.getElementById('s7-b-ok');
+          const bErr = document.getElementById('s7-b-err');
+          const bTab = document.getElementById('s7-b-tab');
+          let k = 0;
+          function tick() {
+            [okL, errL, indL].forEach((el) => el.classList.remove('hl-ok', 'hl-err', 'hl-gold', 'do-shake'));
+            [bOk, bErr, bTab].forEach((b) => b.classList.remove('is-shown'));
+            codeBox.classList.remove('indent-revealed');
+
+            if (k === 0) {
+              okL.classList.add('hl-ok');
+              bOk.classList.add('is-shown');
+            } else if (k === 1) {
+              errL.classList.add('hl-err', 'do-shake');
+              bErr.classList.add('is-shown');
+            } else {
+              indL.classList.add('hl-gold');
+              codeBox.classList.add('indent-revealed');
+              bTab.classList.add('is-shown');
+            }
+            k = (k + 1) % 3;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1750);
+          }, 400);
+        }
+
+        // SLIDE 08: Typewriter Console Printer + Visible Space Indicator for Commas
+        else if (idx === 7) {
+          const lines = [0, 1, 2].map((i) => document.getElementById(`s8-l${i}`));
+          const outEl = document.getElementById('s8-typed');
+          const seq = [
+            { line: 0, text: 'Cześć, klasa 8!', htmlAfter: null },
+            { line: 1, text: '15', htmlAfter: null },
+            { line: 2, text: 'Wynik: 15 pkt', htmlAfter: 'Wynik:<span class="space-pill">␣</span>15<span class="space-pill">␣</span>pkt' }
+          ];
+          let k = 0;
+          function runStep() {
+            lines.forEach((l, i) => l.classList.toggle('hl-gold', i === seq[k].line));
+            typeText(outEl, seq[k].text, 55, () => {
+              if (seq[k].htmlAfter) {
+                scheduleTimeout(() => { outEl.innerHTML = seq[k].htmlAfter; }, 220);
+              }
+              k = (k + 1) % seq.length;
+              scheduleTimeout(runStep, 1650);
+            });
+          }
+          scheduleTimeout(runStep, 400);
+        }
+
+        // SLIDE 09: Mechanical Counter Flip + "+1" Delta Chip into Variable Box
+        else if (idx === 8) {
+          const l1 = document.getElementById('s9-l1');
+          const l2 = document.getElementById('s9-l2');
+          const l5 = document.getElementById('s9-l5');
+          const l7 = document.getElementById('s9-l7');
+          const boxWiek = document.getElementById('s9-ram-wiek');
+          const valEl = document.getElementById('s9-wiek-val');
+          const deltaEl = document.getElementById('s9-delta');
+          const outEl = document.getElementById('s9-out-wiek');
+          let k = 0;
+
+          function flipValue(newVal) {
+            valEl.classList.remove('is-flipping');
+            void valEl.offsetWidth;
+            valEl.textContent = newVal;
+            valEl.classList.add('is-flipping');
+            outEl.textContent = newVal;
+          }
+
+          function tick() {
+            [l1, l2, l5, l7].forEach((x) => x.classList.remove('hl-blue', 'hl-gold'));
+            boxWiek.classList.remove('is-updated');
+            deltaEl.classList.remove('is-shown');
+
+            if (k === 0) {
+              l1.classList.add('hl-blue');
+              l2.classList.add('hl-blue');
+              flipValue('14');
+            } else if (k === 1) {
+              l5.classList.add('hl-gold');
+              boxWiek.classList.add('is-updated');
+              deltaEl.classList.add('is-shown');
+              scheduleTimeout(() => flipValue('15'), 320);
+            } else {
+              l7.classList.add('hl-gold');
+              boxWiek.classList.add('is-updated');
+            }
+            k = (k + 1) % 3;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1850);
+          }, 400);
+        }
+
+        // SLIDE 10: Live Python Type Detector cycling through real examples
+        else if (idx === 9) {
+          let k = 0;
+          function tick() {
+            showSlide10Type(k);
+            k = (k + 1) % s10Samples.length;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1650);
+          }, 350);
+        }
+
+        // SLIDE 11: Animated "Ha" * 3 stamping (riddle stays veiled until click / R!)
+        else if (idx === 10) {
+          const haEl = document.getElementById('s11-ha');
+          const frames = ['Ha', 'HaHa', 'HaHaHa!', 'HaHaHa!'];
+          let k = 0;
+          function tick() {
+            haEl.textContent = frames[k];
+            k = (k + 1) % frames.length;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 700);
+          }, 400);
+        }
+
+        // SLIDE 12: Live Step-by-Step Expression Evaluator (collapses math live!)
+        else if (idx === 11) {
+          const l7 = document.getElementById('s12-l7');
+          const l8 = document.getElementById('s12-l8');
+          const lbl = document.getElementById('s12-eval-lbl');
+          const form = document.getElementById('s12-eval-formula');
+          const steps = [
+            { line: 7, lbl: 'LINIA 7 — NAJPIERW MNOŻENIE:', html: '2 + <span class="eval-hl">2 * 2</span>' },
+            { line: 7, lbl: 'LINIA 7 — TERAZ DODAWANIE:',   html: '2 + <span class="eval-hl">4</span>  =  6' },
+            { line: 8, lbl: 'LINIA 8 — NAJPIERW NAWIASY:',  html: '<span class="eval-hl">(2 + 2)</span> * 2' },
+            { line: 8, lbl: 'LINIA 8 — TERAZ MNOŻENIE:',    html: '<span class="eval-hl">4</span> * 2  =  8' }
+          ];
+          let k = 0;
+          function tick() {
+            const s = steps[k];
+            l7.classList.toggle('hl-gold', s.line === 7);
+            l8.classList.toggle('hl-blue', s.line === 8);
+            lbl.textContent = s.lbl;
+            form.innerHTML = s.html;
+            k = (k + 1) % steps.length;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1650);
+          }, 400);
+        }
+
+        // SLIDE 13: 10-Slice SVG Pizza Split + Live 2**10 Doubling Counter
+        else if (idx === 12) {
+          const lbl = document.getElementById('s13-pizza-label');
+          const l4 = document.getElementById('s13-l4');
+          const l5 = document.getElementById('s13-l5');
+          const l6 = document.getElementById('s13-l6');
+          const con = document.getElementById('s13-console');
+          const offsets = [
+            'translate(9px, -11px)', 'translate(9px, -11px)', 'translate(9px, -11px)',
+            'translate(4px, 13px)',  'translate(4px, 13px)',  'translate(4px, 13px)',
+            'translate(-13px, 0px)', 'translate(-13px, 0px)', 'translate(-13px, 0px)',
+            'translate(-15px, -15px) scale(1.08)'
+          ];
+          let phase = 0;
+
+          function runDoubler() {
+            let exp = 1;
+            function stepPow() {
+              con.innerHTML = `<span class="console-label">POTĘGOWANIE NA ŻYWO:</span>2 ** ${exp} = ${Math.pow(2, exp)}`;
+              if (exp < 10) {
+                exp++;
+                scheduleTimeout(stepPow, 150);
+              }
+            }
+            stepPow();
+          }
+
+          function tick() {
+            [l4, l5, l6].forEach((x) => x.classList.remove('hl-gold', 'hl-blue'));
+
+            if (phase === 0) {
+              pizzaSlices.forEach((s) => { s.style.transform = 'none'; });
+              lbl.textContent = '10 kawałków = całość';
+              lbl.style.color = '';
+              con.innerHTML = '<span class="console-label">WYNIK W KONSOLI:</span>Dla każdego: 3 &nbsp;&nbsp;|&nbsp;&nbsp; Reszta: 1 &nbsp;&nbsp;|&nbsp;&nbsp; 2 ** 10 = 1024';
+            } else if (phase === 1) {
+              pizzaSlices.forEach((s, i) => { s.style.transform = offsets[i]; });
+              l4.classList.add('hl-gold');
+              lbl.textContent = '10 // 3 = po 3 kawałki (złote)';
+              lbl.style.color = '#E8D28C';
+              con.innerHTML = '<span class="console-label">DZIELENIE CAŁKOWITE (//):</span>10 // 3 = 3 pełne kawałki dla każdej osoby';
+            } else if (phase === 2) {
+              pizzaSlices.forEach((s, i) => { s.style.transform = offsets[i]; });
+              l5.classList.add('hl-blue');
+              lbl.textContent = '10 % 3 = 1 reszty (niebieski)';
+              lbl.style.color = '#90BCE6';
+              con.innerHTML = '<span class="console-label">RESZTA Z DZIELENIA (%):</span>10 % 3 = 1 kawałek zostaje w pudełku';
+            } else {
+              pizzaSlices.forEach((s) => { s.style.transform = 'none'; });
+              l6.classList.add('hl-gold');
+              lbl.textContent = 'Potęgowanie: 2 ** 10';
+              lbl.style.color = '#E8D28C';
+              runDoubler();
+            }
+            phase = (phase + 1) % 4;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 2200);
+          }, 400);
+        }
+
+        // SLIDE 14: Character-by-Character Interactive Terminal Typing for input()
+        else if (idx === 13) {
+          const typedEl = document.getElementById('s14-typed');
+          const l1 = document.getElementById('s14-l1');
+          const l2 = document.getElementById('s14-l2');
+          const l4 = document.getElementById('s14-l4');
+          const l5 = document.getElementById('s14-l5');
+
+          function runChat() {
+            [l1, l2, l4, l5].forEach((x) => x.classList.remove('hl-gold', 'hl-blue'));
+            l1.classList.add('hl-blue');
+            typeText(typedEl, 'Jak masz na imię? Kuba', 70, () => {
+              scheduleTimeout(() => {
+                l1.classList.remove('hl-blue');
+                l2.classList.add('hl-blue');
+                typeText(typedEl, 'Ile masz lat? 14', 75, () => {
+                  scheduleTimeout(() => {
+                    l2.classList.remove('hl-blue');
+                    l4.classList.add('hl-gold');
+                    l5.classList.add('hl-gold');
+                    typedEl.textContent = 'Cześć, Kuba  |  Za rok masz: 15';
+                    scheduleTimeout(runChat, 2000);
+                  }, 550);
+                });
+              }, 600);
+            });
+          }
+          scheduleTimeout(runChat, 400);
+        }
+
+        // SLIDE 15: Live SVG Decision Gate switching TAK / NIE branches
+        else if (idx === 14) {
+          let k = 0;
+          function tick() {
+            setSlide15Grade(gradesList[k]);
+            k = (k + 1) % gradesList.length;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 1950);
+          }, 350);
+        }
+
+        // SLIDE 16: Live Progress Bars for FOR (0->3) & WHILE (3->0) loops
+        else if (idx === 15) {
+          const con = document.getElementById('s16-console');
+          const forL = document.getElementById('s16-for-b');
+          const whileL = document.getElementById('s16-while-b');
+          const whileC = document.getElementById('s16-while-c');
+          const forBar = document.getElementById('s16-for-bar');
+          const forVal = document.getElementById('s16-for-val');
+          const whileBar = document.getElementById('s16-while-bar');
+          const whileVal = document.getElementById('s16-while-val');
+
+          const seq = [
+            { mode: 'for',   f: 1, w: 3, txt: 'FOR -> Krok numer 1' },
+            { mode: 'for',   f: 2, w: 3, txt: 'FOR -> Krok numer 1, 2' },
+            { mode: 'for',   f: 3, w: 3, txt: 'FOR -> Krok numer 1, 2, 3' },
+            { mode: 'while', f: 3, w: 2, txt: 'WHILE -> Wypisano 3 (licznik = 2)' },
+            { mode: 'while', f: 3, w: 1, txt: 'WHILE -> Wypisano 2 (licznik = 1)' },
+            { mode: 'while', f: 3, w: 0, txt: 'WHILE -> Wypisano 1 (licznik = 0 -> Stop!)' }
+          ];
+          let k = 0;
+          function tick() {
+            const s = seq[k];
+            const isFor = s.mode === 'for';
+            forL.classList.toggle('hl-blue', isFor);
+            whileL.classList.toggle('hl-gold', !isFor);
+            whileC.classList.toggle('hl-gold', !isFor);
+            forBar.style.width = `${(s.f / 3) * 100}%`;
+            forVal.textContent = `${s.f} / 3`;
+            whileBar.style.width = `${(s.w / 3) * 100}%`;
+            whileVal.textContent = String(s.w);
+            con.innerHTML = `<span class="console-label">PRACA PĘTLI NA ŻYWO:</span>${s.txt}`;
+            k = (k + 1) % seq.length;
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 950);
+          }, 350);
+        }
+
+        // SLIDE 17: Live Binary Bit Stream + Lifting Antigravity Paper Plane
+        else if (idx === 16) {
+          const fl = document.getElementById('s17-float');
+          const an = document.getElementById('s17-anti');
+          const bd = document.getElementById('s17-badge');
+          const bitsEl = document.getElementById('s17-bits');
+          let k = 0;
+
+          function shiftBits() {
+            const nextBit = Math.random() < 0.5 ? '0' : '1';
+            const clean = bitsEl.textContent.replace(/\s+/g, '').padEnd(32, '0').slice(0, 32);
+            const shifted = clean.slice(1) + nextBit;
+            bitsEl.textContent = shifted.match(/.{1,8}/g).join(' ');
+          }
+
+          function tickMode() {
+            fl.classList.toggle('hl-gold', k === 0);
+            an.classList.toggle('hl-blue', k === 1);
+            bd.classList.toggle('is-floating', k === 1);
+            k = (k + 1) % 2;
+          }
+
+          scheduleTimeout(() => {
+            tickMode();
+            scheduleInterval(shiftBits, 260);
+            scheduleInterval(tickMode, 2300);
+          }, 350);
+        }
+
+        // SLIDE 18: Sequential Calm Checkmarks 1 -> 6
+        else if (idx === 17) {
+          const chks = [0, 1, 2, 3, 4, 5].map((i) => document.getElementById(`s18-chk-${i}`));
+          let k = 0;
+          function tick() {
+            if (k === 0) {
+              chks.forEach((c) => c.classList.remove('is-checked'));
+            }
+            if (k < chks.length) {
+              chks[k].classList.add('is-checked');
+            }
+            k = (k + 1) % (chks.length + 3); // brief pause with all checked
+          }
+          scheduleTimeout(() => {
+            tick();
+            scheduleInterval(tick, 550);
+          }, 400);
+        }
+      }
+
+      /* ======================================================================
+         6. HUD, AUTO-HIDE CURSOR, FULLSCREEN, PAUSE & KEYBOARD CONTROLS
+         ====================================================================== */
+      function updateHUD() {
+        const num = String(currentIndex + 1).padStart(2, '0');
+        hudCounter.textContent = `${num} / ${totalSlides}`;
+        hudTransition.textContent = slidesMeta[currentIndex].label;
+        progressFill.style.width = `${((currentIndex + 1) / totalSlides) * 100}%`;
+
+        btnPrev.disabled = currentIndex === 0;
+        btnNext.disabled = currentIndex === totalSlides - 1;
+      }
+
+      function wakeHUD() {
+        document.body.classList.remove('hud-hidden');
+        if (hudTimer) clearTimeout(hudTimer);
+        if (!presentationStarted || isMapOpen) return;
+        hudTimer = setTimeout(() => {
+          if (presentationStarted && !isMapOpen) {
+            document.body.classList.add('hud-hidden');
+          }
+        }, 2500);
+      }
+
+      function showFsToast() {
+        fsToast.classList.add('is-shown');
+        setTimeout(() => fsToast.classList.remove('is-shown'), 3600);
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) {
+            el.requestFullscreen().catch(() => showFsToast());
+          } else {
+            showFsToast();
+          }
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      function togglePauseLoops() {
+        loopsPaused = !loopsPaused;
+        btnPause.classList.toggle('active', loopsPaused);
+        btnPause.textContent = loopsPaused ? 'Wznów (P)' : 'Pauza (P)';
+        if (loopsPaused) {
+          stopCurrentSlideLoop();
+        } else {
+          startSlideLoop(currentIndex);
+        }
+      }
+
+      function toggleTextBoost() {
+        const active = document.body.classList.toggle('text-boost');
+        btnBoost.classList.toggle('active', active);
+      }
+
+      function startPresentation(withFullscreen) {
+        presentationStarted = true;
+        launchOverlay.classList.add('is-hidden');
+        if (withFullscreen) toggleFullscreen();
+        startSlideLoop(currentIndex);
+        wakeHUD();
+      }
+
+      btnStartFs.addEventListener('click', () => startPresentation(true));
+      btnStartWin.addEventListener('click', () => startPresentation(false));
+      btnNext.addEventListener('click', () => goToSlide(currentIndex + 1));
+      btnPrev.addEventListener('click', () => goToSlide(currentIndex - 1));
+      btnMap.addEventListener('click', toggleMap);
+      btnPause.addEventListener('click', togglePauseLoops);
+      btnBoost.addEventListener('click', toggleTextBoost);
+      btnFs.addEventListener('click', toggleFullscreen);
+
+      window.addEventListener('keydown', (e) => {
+        if (!presentationStarted) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            startPresentation(false);
+          }
+          return;
+        }
+
+        if (e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          toggleMap();
+          return;
+        }
+        if (e.key === 'Escape' && isMapOpen) {
+          e.preventDefault();
+          closeMap();
+          return;
+        }
+        if (isMapOpen) {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'W', 'a', 'A', 's', 'S', 'd', 'D'].includes(e.key)) {
+            e.preventDefault();
+            heldMapKeys.add(e.key);
+          } else if (e.key === '+' || e.key === '=') {
+            e.preventDefault();
+            zoomMapAt(1.18);
+          } else if (e.key === '-' || e.key === '_') {
+            e.preventDefault();
+            zoomMapAt(0.84);
+          } else if (e.key === '0') {
+            e.preventDefault();
+            fitMapSquare(false);
+          }
+          return;
+        }
+
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter' || e.key === 'PageDown') {
+          e.preventDefault();
+          goToSlide(currentIndex + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'Backspace' || e.key === 'PageUp') {
+          e.preventDefault();
+          goToSlide(currentIndex - 1);
+        } else if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          togglePauseLoops();
+        } else if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E') {
+          if (currentIndex === 10) {
+            e.preventDefault();
+            toggleRiddle();
+          }
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleFullscreen();
+        } else if (e.key === 'b' || e.key === 'B') {
+          e.preventDefault();
+          toggleTextBoost();
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          goToSlide(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          goToSlide(totalSlides - 1);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        heldMapKeys.delete(e.key);
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        btnFs.classList.toggle('active', Boolean(document.fullscreenElement));
+        resizeCanvas();
+      });
+
+      /* ======================================================================
+         7. INITIALIZATION
+         ====================================================================== */
+      initStars();
+      buildMap();
+      resizeCanvas();
+      resetSlideStates();
+      updateHUD();
+      updateMapNodes();
+      requestAnimationFrame(renderCanvas);
+      requestAnimationFrame(tickMapCamera);
+    })();
+  </script>
+</body>
+</html>
